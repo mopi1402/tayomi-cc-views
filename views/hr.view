@@ -2,10 +2,10 @@
 #
 # The whole way in, and there is no other:
 #
-#   @{view:hr}
+#   [view:hr]: #
 #
 # A decorator with NO payload, which is a shape this engine already knows: it is how
-# `@{view:welcome}` is asked for. PUT NOTHING UNDER IT, and the two ways that bites differ:
+# `[view:welcome]: #` is asked for. PUT NOTHING UNDER IT, and the two ways that bites differ:
 #
 #   - a `---`, or any line that is not a table or a quote, is claimed by no parser, so the
 #     decorator engages nothing and BOTH lines print raw. Loud, and self-correcting.
@@ -24,7 +24,7 @@
 # that printed is the one separating two halves of something.
 #
 # It is drawn in `box_rule`, the furniture grey a box paints its own divisions with, and it
-# does NOT spend the tone slot: `@{view:hr, type:warning}` draws exactly this. A rule is
+# does NOT spend the tone slot: `[view:hr, type:warning]: #` draws exactly this. A rule is
 # furniture, it says nothing about the message around it, and a coloured one would claim to.
 # That is the same decision lines.view makes, where the kind recolours the labels and never
 # the rules between them.

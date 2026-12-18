@@ -5,7 +5,7 @@
 # The way in is a decorator over a plain markdown table, which is the whole point: where
 # this hook does not run, the reader still gets a real table.
 #
-#   @{view:columns}
+#   [view:columns]: #
 #   | | |
 #   | --- | --- |
 #   | Status | all green |
@@ -23,9 +23,9 @@
 # The HEADER row spends the TONE SLOT, so ONE file dresses every kind and no second template
 # ever has to exist:
 #
-#   @{view:columns}                 the default below, teal
-#   @{view:columns, type:warning}   yellow, and the message still says what it IS
-#   @{view:columns, tone:dim}       grey, a look with no semantics attached
+#   [view:columns]: #                 the default below, teal
+#   [view:columns, type:warning]: #   yellow, and the message still says what it IS
+#   [view:columns, tone:dim]: #       grey, a look with no semantics attached
 #
 # The ink is on the header and NOT on the label column, which is the whole difference with
 # lines.view, and it follows the direction the eye reads in: a bar runs down the page, so a

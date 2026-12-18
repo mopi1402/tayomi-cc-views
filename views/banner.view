@@ -5,7 +5,7 @@
 # 1. A decorator over a marked quote. Nothing to create, and the fallback where this
 #    hook does not run is a native alert box:
 #
-#      @{view:banner}
+#      [view:banner]: #
 #      > [!WARNING]
 #      > two flaky suites, publication is blocked
 #

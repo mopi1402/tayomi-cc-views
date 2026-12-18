@@ -3,7 +3,7 @@
 #
 # ONE way in, the decorator over the fence the forges already draw:
 #
-#   @{view:mermaid}
+#   [view:mermaid]: #
 #   ```mermaid
 #   flowchart TD
 #       A[source] --> B{parse}

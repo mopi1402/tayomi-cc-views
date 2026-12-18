@@ -79,7 +79,7 @@ checks:
 Or a decorator line, when the payload should still read where this engine does not run:
 
 ```
-@{view:banner}
+[view:banner]: #
 > [!WARNING]
 > two flaky suites, publication is blocked
 ```
@@ -104,7 +104,7 @@ you wrote for a table can resolve to a quote and take nothing you send it.
 Run it on the block a MODEL will write, the decorated one, and not on flat data alone:
 
 ```
-cc-views check deploy "$(printf '@{view:deploy}\n| | |\n| --- | --- |\n| ENV | staging |\n')"
+cc-views check deploy "$(printf '[view:deploy]: #\n| | |\n| --- | --- |\n| ENV | staging |\n')"
 ```
 
 Only a decorator names the payload SHAPE, and a view takes exactly one. So a view that clears the flat

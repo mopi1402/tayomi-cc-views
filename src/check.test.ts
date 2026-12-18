@@ -40,7 +40,8 @@ import {
 } from "./data/language.js";
 import { NAME_MARK } from "./data/markup.js";
 import { isTag, tagMark } from "./style.js";
-import { bundledViewsDir, listViews, loadTemplate, viewFile } from "./template/load.js";
+import { listViews, loadTemplate, viewFile } from "./template/load.js";
+import { bundledViewsDir } from "./platform/view-dirs.js";
 import { renderView } from "./template/render.js";
 
 const WIDTH = 80;

@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { DECORATOR_CLOSE, DECORATOR_HINT } from "../../src/data/markup.js";
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCRIPT = path.join(REPO, "scripts", "assemble-plugin.mjs");
@@ -30,7 +31,7 @@ const SHIPPED = [
 /** The weight the repo-root source used to ship and the copy exists to leave behind. */
 const HEAVY = ["node_modules", "dist", "src", "tests", "sandbox", ".claude"];
 /** A view name the shipped briefing teaches, proof the payload came from the copy's own file. */
-const OWN_TEXT = "@{view:columns}";
+const OWN_TEXT = `${DECORATOR_HINT}columns${DECORATOR_CLOSE}`;
 const EVENT = "SessionStart";
 
 const run = (...args: string[]) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });

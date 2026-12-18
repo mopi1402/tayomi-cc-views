@@ -5,7 +5,7 @@
 # The way in is a decorator over a plain markdown table, which is the whole point: where
 # this hook does not run, the reader still gets a real table.
 #
-#   @{view:lines}
+#   [view:lines]: #
 #   | | |
 #   | --- | --- |
 #   | Status | all green |
@@ -19,9 +19,9 @@
 # rules in: this one rules ACROSS, so an element is read along its row and what names it is
 # the label at the head of that row. One file still dresses every kind:
 #
-#   @{view:lines}                 the default below, teal
-#   @{view:lines, type:warning}   yellow labels, and the message still says what it IS
-#   @{view:lines, tone:dim}       grey, a look with no semantics attached
+#   [view:lines]: #                 the default below, teal
+#   [view:lines, type:warning]: #   yellow labels, and the message still says what it IS
+#   [view:lines, tone:dim]: #       grey, a look with no semantics attached
 #
 # The header takes the WEIGHT and no ink, the label takes both, so the two roles stay apart
 # on screen: the criteria are the words across the top, the elements compared are the labels

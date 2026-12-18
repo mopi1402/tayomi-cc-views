@@ -1,6 +1,6 @@
 # aside.view: one zone set aside, and what the message writes after it flowing at its right.
 #
-#   @{view:aside}
+#   [view:aside]: #
 #   ```mermaid
 #   flowchart TD
 #       A[source] --> B[render]
@@ -8,7 +8,7 @@
 #
 #   A paragraph, drawn in the column beside the diagram.
 #
-#   @{view:banner}
+#   [view:banner]: #
 #   > [!TIP]
 #   > a view too, while it fits
 #

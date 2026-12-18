@@ -4,7 +4,7 @@
 # The way in is a decorator over a plain markdown quote, which is the whole point: where
 # this hook does not run, the reader still gets a real quote.
 #
-#   @{view:quote}
+#   [view:quote]: #
 #   > the line you would have written anyway
 #
 # The quote must be followed by a BLANK LINE or end the message: prose on the very next
@@ -13,9 +13,9 @@
 # The bar spends the TONE SLOT, so ONE file dresses every colour and no second template
 # ever has to exist:
 #
-#   @{view:quote}                 the default below, dim
-#   @{view:quote, tone:gold}      a look with no semantics attached
-#   @{view:quote, type:warning}   yellow, and the message still says what it IS
+#   [view:quote]: #                 the default below, dim
+#   [view:quote, tone:gold]: #      a look with no semantics attached
+#   [view:quote, type:warning]: #   yellow, and the message still says what it IS
 #
 # A marked quote picks the colour too and pays nothing for it: `[!WARNING]` alone on the
 # first line reaches this template as `type`, so the fallback is a native alert box and

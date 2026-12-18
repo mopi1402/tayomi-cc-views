@@ -61,11 +61,17 @@ export const DIAGRAM_INFO = "mermaid";
 export const MARKDOWN_INFO = "markdown";
 
 /**
- * Nothing shorter than `@{view:`: PowerShell writes `@{Name='x'}` and Perl writes `@{$ref}`, so a bare `@{` would
- * capture them.
+ * The decorator spelled as a markdown link definition, which every markdown pass prints as nothing: a client showing
+ * the raw text (Desktop while it streams, a transcript read back) shows the payload under it and no token.
  */
-export const DECORATOR_HINT = `@{${BLOCK_INFO}`;
-export const DECORATOR_CLOSE = "}";
+export const DECORATOR_HINT = `[${BLOCK_INFO}`;
+export const DECORATOR_CLOSE = "]: #";
+/**
+ * The 2.x spelling, still read and taught nowhere. Nothing shorter than `@{view:`: PowerShell writes `@{Name='x'}` and
+ * Perl writes `@{$ref}`, so a bare `@{` would capture them.
+ */
+export const LEGACY_DECORATOR_HINT = `@{${BLOCK_INFO}`;
+export const LEGACY_DECORATOR_CLOSE = "}";
 
 /** A template file, and the directory a host keeps its templates in. */
 export const VIEW_EXT = `.${VIEW}`;
@@ -77,7 +83,7 @@ export const ENV_PREFIX = `CC_${VIEWS.toUpperCase()}_`;
 export const VIEWS_PATH_ENV = `${ENV_PREFIX}PATH`;
 export const WIDTH_ENV = `${ENV_PREFIX}WIDTH`;
 export const THEME_ENV = `${ENV_PREFIX}THEME`;
-/** Names one of the renderer's palettes; empty or absent draws in the neutral theme (`diagram.ts`), shades only. */
+/** Names one of the renderer's palettes; empty or absent draws in the neutral theme (`diagram/draw.ts`), shades only. */
 export const MERMAID_THEME_ENV = `${ENV_PREFIX}MERMAID_THEME`;
 /** The renderer's border mode for a diagram's nodes, one of the modes it exports (`BORDER_MODES`). */
 export const MERMAID_BORDERS_ENV = `${ENV_PREFIX}MERMAID_BORDERS`;
@@ -87,6 +93,8 @@ export const NO_YIELD_ENV = `${ENV_PREFIX}NO_YIELD`;
 export const ENGINES_DIR_ENV = `${ENV_PREFIX}ENGINES_DIR`;
 /** Set to anything and the engine journals every flush under the register; absent, the recorder stays silent. */
 export const DEBUG_ENV = `${ENV_PREFIX}DEBUG`;
+/** The session the mod draws, by its id: that session's MessageDisplay hook leaves the text as written, a nested one's draws. */
+export const MOD_ENV = `${ENV_PREFIX}MOD`;
 /** Claude Code's own: the project root it hands every hook, which stays put when the session's cwd moves. */
 export const PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR";
 export const SCRATCH_DIR = `cc-${VIEWS}`;

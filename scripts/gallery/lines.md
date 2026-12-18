@@ -1,4 +1,4 @@
-@{view:lines}
+[view:lines]: #
 | File | What changed |
 | --- | --- |
 | `src/queue.ts` | the retry counter reset on every poll, so a poisoned job never reached the dead letter |

@@ -2,7 +2,7 @@
 #
 # ONE way in, a decorator over two zones written back to back:
 #
-#   @{view:split}
+#   [view:split]: #
 #   ```mermaid
 #   flowchart TD
 #       A[source] --> B[render]
@@ -10,7 +10,7 @@
 #   > The text that explains the diagram,
 #   > folded into the right-hand column.
 #
-# A side is any decorated zone (`@{view:box}` over its table, `@{view:banner}` over its quote),
+# A side is any decorated zone (`[view:box]: #` over its table, `[view:banner]: #` over its quote),
 # or a bare payload taking the view its shape names: a mermaid fence is `mermaid`, a markdown
 # fence is `markdown`, a quote is `quote`. ONE blank line may part the two sides, and a quote written first needs it, since a
 # quote ends on nothing else. A split is never a side: one cannot nest in another.

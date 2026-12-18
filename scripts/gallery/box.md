@@ -1,4 +1,4 @@
-@{view:box}
+[view:box]: #
 | Release Note | Version 2.6.0 |
 | --- | --- |
 | FIX | - a bare `>` in a quote is a paragraph break, drawn as one |

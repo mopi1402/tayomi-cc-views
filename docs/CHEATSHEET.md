@@ -106,12 +106,12 @@ A fenced block whose info string is `view:<name>` carries fields, as above. A de
 markdown, which still reads where the hook does not run:
 
 ```
-@{view:banner}
+[view:banner]: #
 > [!WARNING]
 > two flaky suites, publication is blocked
 ```
 
-- `@{view:<name>}` sits alone on its line, directly above its payload. Attributes: `type:` (the KIND of
+- `[view:<name>]: #` sits alone on its line, directly above its payload. Attributes: `type:` (the KIND of
   content, may select a typed file `demo.warning.view`) and `tone:` (the LOOK only, and it outranks the kind).
 - The FIRST line decides the shape: a leading pipe is a table, a leading `>` a blockquote (reaching the
   template as `content` and `flow`), an exact ` ```mermaid ` a diagram source (drawn, then as `content`),
@@ -130,7 +130,7 @@ markdown, which still reads where the hook does not run:
 - A quote's body reaches the template as `content`, LINE FOR LINE, and as `flow`, the same body with those
   breaks spent as spaces. `quote` spends `content` and draws two `>` lines as two lines; `banner` spends
   `flow`, one band being one paragraph.
-- No payload at all (blank line under the decorator, or end of message) asks for a static view: `@{view:welcome}`.
+- No payload at all (blank line under the decorator, or end of message) asks for a static view: `[view:welcome]: #`.
 
 ## The bundled views
 
@@ -150,6 +150,6 @@ file of the same name in an earlier directory shadows any of these.
 | `aside` | one zone | the zone in a column, the paragraphs after it flowing at its right until its height is filled |
 | `hr` | none | a rule on its own |
 
-`@{view:welcome}` takes no payload and checks your wiring. `mermaid` takes the fence and NOTHING else:
+`[view:welcome]: #` takes no payload and checks your wiring. `mermaid` takes the fence and NOTHING else:
 where the hook does not run, the fence stays a diagram that draws itself, which is the whole reason
 that carrier was chosen.

@@ -103,6 +103,7 @@ The health check, at the full content width.
 - The two columns CENTRE against each other, an odd padding row going below. `@aside <view> top` and `@aside <view> bottom` pin the shorter column to that edge instead. Anything else after the name makes the line plain text.
 - A view that resolves NOWHERE degrades to the full-width main flow: a decoration never takes its box down.
 - An aside row is emitted verbatim, never wrapped, split or restyled.
+- A `<view>.png` beside the view that resolves is shown in its place where views are drawn as images (Claude Desktop), fitted to the rectangle its rows take. Under the mod, a terminal that draws pictures (kitty, Ghostty) shows it too; any other terminal keeps the rows.
 - A BLANK main-flow line survives inside a region. Outside one, blank collapsing is unchanged.
 - Regions do not nest, they carry no `@rule`, and the column is always on the left.
 
@@ -176,10 +177,10 @@ The block carries no attributes, so a `tone` or `type` FIELD is how it names the
 ### The decorator line
 
 ```
-@{view:<name>}
-@{view:<name>, type:<kind>}
-@{view:<name>, tone:<tag>}
-@{view:<name> type:<kind> tone:<tag>}
+[view:<name>]: #
+[view:<name>, type:<kind>]: #
+[view:<name>, tone:<tag>]: #
+[view:<name> type:<kind> tone:<tag>]: #
 ```
 
 Alone on its line (surrounding whitespace allowed), directly above its payload. TWO payload shapes, and the FIRST line of the zone decides which, nowhere else: a leading pipe is a table, a leading `>` is a blockquote.
@@ -189,7 +190,7 @@ Alone on its line (surrounding whitespace allowed), directly above its payload. 
 **A blockquote**, which is what a one-line band is written as:
 
 ```
-@{view:banner}
+[view:banner]: #
 > [!WARNING]
 > two flaky suites, publication is blocked
 ```
@@ -206,7 +207,7 @@ Alone on its line (surrounding whitespace allowed), directly above its payload. 
 ### Two zones side by side: `split`
 
 ```
-@{view:split}
+[view:split]: #
 ```mermaid
 flowchart TD
     A[source] --> B[render]
@@ -226,7 +227,7 @@ flowchart TD
 
 ### What reaches the template, and what fails open
 
-A decorator has NO payload when the line under it is blank or absent, and only then: `@{view:welcome}` alone, ending the message or with a blank line under it, is the whole health check. Prose on the very next line IS a payload, no parser claims it, and the zone fails open.
+A decorator has NO payload when the line under it is blank or absent, and only then: `[view:welcome]: #` alone, ending the message or with a blank line under it, is the whole health check. Prose on the very next line IS a payload, no parser claims it, and the zone fails open.
 
 Existence and extent are two questions, deliberately kept apart. Existence is decided by that blank line, the one boundary every markdown block agrees on. Extent belongs to the payload's own SHAPE: a table ends at the first line that no longer starts with a pipe, so a table followed straight by prose is still a table; a quote ends at the first blank line, so a quote followed straight by prose is neither, and fails open.
 
@@ -239,5 +240,5 @@ A payload that exists but is not a shape a parser here claims fails open, and so
 - Message text becomes a scope value under ONE treatment, whichever shape carried it: neutralised first (a `{{tag}}` the model wrote prints as those characters and opens no colour), then authored `**bold**` spans rendered per span. A table cell may additionally carry an escaped pipe (`\|`), the one escape a cell needs and a quote does not.
 - `type:` names the KIND of content (`warning`, `error`, `success`; think markdown admonitions). It selects a typed form when one exists, reaches the template as the `type` field, and fills the tone slot when the palette knows the name.
 - `tone:` names the LOOK: a palette tag stuck on this render, no file, no semantics, and it outranks the kind.
-- Both attributes are OPTIONAL, come in any order, and are separated by a comma, whitespace, or both. Any OTHER attribute makes the line prose. The token must begin `@{view:` exactly.
+- Both attributes are OPTIONAL, come in any order, and are separated by a comma, whitespace, or both. Any OTHER attribute makes the line prose. The token is the whole line, `[view:` to `]: #`, a link definition markdown prints as nothing: wherever the engine does not run, the reader sees the payload alone. The 2.x spelling, `@{view:` to `}`, is still read.
 - Streaming is withheld from the decorator line, anchored, and revealed when the zone's end is known. Fail-open on every path: the raw markdown shows, decorator line included.

@@ -13,14 +13,15 @@ import {
   cutStreamingDecorated,
   decoratedZones,
   renderDecorated,
-  DECORATOR_HINT,
   FOLD_SEP,
   type Decorated,
 } from "./decorator.js";
-import { setDeferred } from "../platform/peers.js";
-import { VIEW_EXT, bundledViewsDir } from "../template/load.js";
+import { marked } from "marked";
+import { setDeferred } from "../platform/fleet.js";
+import { VIEW_EXT } from "../template/load.js";
+import { bundledViewsDir } from "../platform/view-dirs.js";
 import { ANSI_RE, INERT_STAR, renderTags, tagMark, inertListOpeners } from "../style.js";
-import { hasControlMark } from "../data/marks.js";
+import { COLUMN_MARK, hasControlMark } from "../data/marks.js";
 import {
   DIAGRAM,
   EACH,
@@ -37,8 +38,8 @@ import {
   TEXT,
   TONE,
 } from "../data/language.js";
-import { SCRATCH_DIR } from "../data/markup.js";
-import { diagramCachePath } from "../diagram.js";
+import { DECORATOR_HINT, DIAGRAM_INFO, LEGACY_DECORATOR_HINT, SCRATCH_DIR } from "../data/markup.js";
+import { diagramCachePath } from "../diagram/node.js";
 import { maxBoxWidth } from "../platform/tty-width.js";
 
 const ESC = "\x1b";
@@ -59,10 +60,13 @@ const WEIGHT = `${ESC}[1m`;
 // The token as a MODEL writes it, spelled independently of the production constant on purpose: inputs built here,
 // assertions on DECORATOR_HINT, so a drift in either spelling is caught instead of shared.
 const decorator = (view: string, type?: string): string =>
-  type === undefined ? `@{view:${view}}` : `@{view:${view}, type:${type}}`;
+  type === undefined ? `[view:${view}]: #` : `[view:${view}, type:${type}]: #`;
 // The same token carrying whatever attributes a test needs, comma-separated. The SEPARATOR is spelled by the caller
 // wherever it is what the test is about.
 const dressed = (view: string, ...attrs: string[]): string =>
+  `[view:${view}${attrs.map((a) => `, ${a}`).join("")}]: #`;
+/** The 2.x spelling, still read. */
+const legacy = (view: string, ...attrs: string[]): string =>
   `@{view:${view}${attrs.map((a) => `, ${a}`).join("")}}`;
 
 // The fence, spelled here rather than imported: a test sharing the production spelling of what it forbids on screen
@@ -256,7 +260,7 @@ describe("a zone a newer engine also draws", () => {
 });
 
 describe("a payload-less decorator", () => {
-  // The health-check ask: `@{view:welcome}` alone, no table below. Payload-LESS is a blank line or the end of the
+  // The health-check ask: `[view:welcome]: #` alone, no table below. Payload-LESS is a blank line or the end of the
   // message, a zone being measured before it is parsed.
   it("summons a static view with no data, the line consumed", () => {
     const msg = lines("intro", decorator(STATIC), "", "after");
@@ -919,7 +923,7 @@ describe("the tone", () => {
 
   it("engages with no comma at all, the separator a model actually writes", () => {
     const out = transform(
-      decorated(`@{view:${TONED} tone:warn}`, KV_ROW),
+      decorated(`[view:${TONED} tone:warn]: #`, KV_ROW),
       undefined,
       true,
       undefined,
@@ -1087,8 +1091,36 @@ describe("what the carrier must NOT touch", () => {
   });
 
   it("treats an unknown attribute as text, not as the token", () => {
-    const msg = lines("@{view:item, junk:x}", EMPTY_HEADER, DELIM, KV_ROW);
+    const msg = lines("[view:item, junk:x]: #", EMPTY_HEADER, DELIM, KV_ROW);
     expect(transform(msg, undefined, true, undefined, options)).toBe(msg);
+  });
+
+  it("treats a link that only looks like the token as text", () => {
+    for (const deco of ["[view:item]", "[view:item]: #top", "[view:item](#)", "[view:item]:#"]) {
+      const msg = decorated(deco, KV_ROW);
+      expect(transform(msg, undefined, true, undefined, options)).toBe(msg);
+    }
+  });
+});
+
+describe("the spelling", () => {
+  const draw = (msg: string): string => transform(msg, undefined, true, undefined, options);
+
+  it("is a line markdown prints as nothing, so a raw screen shows the payload alone", () => {
+    const tokens = marked.lexer(decorated(dressed("item", "tone:warn"), KV_ROW));
+    expect(tokens.map((t) => t.type)).toEqual(["table"]);
+  });
+
+  it("still reads the 2.x spelling, drawn exactly as the taught one", () => {
+    const out = draw(decorated(legacy("item", "tone:warn"), KV_ROW));
+    expect(out).toBe(draw(decorated(dressed("item", "tone:warn"), KV_ROW)));
+    expect(out).not.toContain(LEGACY_DECORATOR_HINT);
+  });
+
+  it("draws a decorator glued under prose, where markdown would have shown it", () => {
+    const out = draw(lines("prose", decorator("item"), EMPTY_HEADER, DELIM, KV_ROW));
+    expect(out.replace(ANSI_RE, "")).toContain(KV_SHOWN);
+    expect(out).not.toContain(DECORATOR_HINT);
   });
 });
 
@@ -1464,6 +1496,88 @@ describe("a split", () => {
     expect(out).not.toContain(FENCE);
     expect(out.split("\n").find((r) => r.includes("alpha"))).toContain(COLUMN);
     expect(out).toContain("left words");
+  });
+
+  describe("asks its host once per reading of a side, however many widths lay the side out", () => {
+    const MERMAID = [FENCE + "mermaid", "flowchart TD", "    A[alpha] --> B[beta]", FENCE];
+    /** The views the host was asked about, one entry per call. */
+    const injections = (msg: string, picture: boolean): string[] => {
+      const asked: string[] = [];
+      const host: DisplayHost = {
+        inject: (view) => {
+          asked.push(view);
+          return undefined;
+        },
+      };
+      transform(msg, host, true, undefined, { ...splitOptions, picture });
+      return asked;
+    };
+    const side = decorated(decorator(NAMED), `| ${HEADLINE} | it shipped |`);
+
+    it("beside another side, in a terminal", () => {
+      expect(injections(lines(SPLIT, decorator(QUOTING), LEFT, "", side), false)).toEqual([QUOTING, NAMED]);
+    });
+
+    it("stacked under a diagram, in a picture", () => {
+      expect(injections(lines(SPLIT, ...MERMAID, side), true)).toEqual([NAMED]);
+    });
+  });
+
+  describe("in a picture", () => {
+    const MERMAID = [FENCE + "mermaid", "flowchart TD", "    A[alpha] --> B[beta]", FENCE];
+    const pictureOptions = { ...splitOptions, picture: true };
+
+    it("refuses a stacked layout whole, never rescanning its sides as zones of their own", () => {
+      const hollowSide = decorated(decorator(HOLLOW), "| said |  |");
+      const msg = lines(SPLIT, ...MERMAID, hollowSide);
+      const { out, refusals } = renderDecorated(msg, splitOptions.viewsPath, pictureOptions);
+      expect(refusals.map((r) => r.view)).toEqual([SPLIT_VIEW]);
+      expect(out).toBe(msg);
+    });
+
+    it("keeps a fence under a view that takes none as a terminal keeps it: raw, its decorator shown", () => {
+      const msg = lines(decorator(NAMED), ...MERMAID);
+      const picture = renderDecorated(msg, splitOptions.viewsPath, pictureOptions);
+      const terminal = renderDecorated(msg, splitOptions.viewsPath, splitOptions);
+      expect(terminal.out).toContain(decorator(NAMED));
+      expect(picture.out).toBe(terminal.out);
+      expect(picture.refusals).toEqual(terminal.refusals);
+    });
+  });
+
+  describe("for a host laying its zones out", () => {
+    const MERMAID = [FENCE + "mermaid", "flowchart TD", "    A[alpha] --> B[beta]", FENCE];
+    const TOKEN = "laid";
+    const SHIPPED = "it shipped";
+
+    const laidOut = (picture: boolean) => {
+      const laid: string[] = [];
+      const lay = (zone: string): string => (laid.push(zone), TOKEN);
+      const side = decorated(decorator(NAMED), `| ${HEADLINE} | ${SHIPPED} |`);
+      const { out } = renderDecorated(lines(SPLIT, ...MERMAID, side), splitOptions.viewsPath, { ...splitOptions, lay, picture });
+      return { out, laid };
+    };
+
+    it("parts the two columns for a host laying a picture's surface out, which has no grid to align them on", () => {
+      expect(laidOut(true).laid[0]).toContain(COLUMN_MARK);
+      expect(laidOut(false).laid[0]).not.toContain(COLUMN_MARK);
+    });
+
+    it.each([true, false])("lays a split out whole, the diagram drawn beside its side (picture: %s)", (picture) => {
+      const { out, laid } = laidOut(picture);
+      expect(out).not.toContain(MERMAID.join("\n"));
+      expect(laid).toHaveLength(1);
+      expect(laid[0]).toContain(SHIPPED);
+    });
+
+    it("hands a diagram of its own drawn, with its fence beside it for a surface that draws one itself", () => {
+      const written: (string | undefined)[] = [];
+      const lay = (_zone: string, fence?: string): string => (written.push(fence), TOKEN);
+      const msg = lines(decorator(DIAGRAM_INFO), ...MERMAID);
+      const drawnFor = (picture: boolean) => renderDecorated(msg, splitOptions.viewsPath, { ...splitOptions, lay, picture }).out.trim();
+      expect([drawnFor(true), drawnFor(false)]).toEqual([TOKEN, TOKEN]);
+      expect(written).toEqual([MERMAID.join("\n"), undefined]);
+    });
   });
 
   it("is REFUSED short of its second side: its line shows raw and the side draws on its own", () => {

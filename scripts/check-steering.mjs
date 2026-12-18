@@ -21,9 +21,11 @@ const EVENT = "SessionStart";
 /** The sources a session is injected on. A `compact` or a `resume` that dropped the text would lose it mid-work. */
 const SOURCES = ["startup", "clear", "compact", "resume"];
 
-// Deliberately loose on what follows the name: the point is to READ the words, never to re-implement the parser, which
-// src/carrier/decorator.ts owns and its own suite pins.
-const DECORATOR_RE = /@\{view:([^}]*)\}/g;
+// The decorator's shape is READ from the catalogue, so the text is held to the spelling the engine publishes. Loose on what
+// follows the name: the point is to READ the words, never to re-implement the parser, which src/carrier/decorator.ts
+// owns and its own suite pins.
+const VIEW_ARG = "<view>";
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PAIR_SEP = ",";
 const NAME_MARK = ":";
 
@@ -54,15 +56,21 @@ const catalogue = readJson(CATALOGUE);
 const views = new Set(catalogue.views.map((v) => v.name));
 const decorator = catalogue.block.carriers.find((c) => c.kind === "decorator");
 const attributes = new Set((decorator?.attributes ?? []).map((a) => a.name));
+const [OPEN, CLOSE] = (decorator?.opens ?? VIEW_ARG).split(VIEW_ARG);
+// eslint-disable-next-line security/detect-non-literal-regexp
+const DECORATOR_RE = new RegExp(`${escapeRe(OPEN)}(.*?)${escapeRe(CLOSE)}`, "g");
 
 // 1. Every view and attribute the text spells, read back against the catalogue. An unknown VALUE is not checked and
 // must not be: `type:` and `tone:` take any word and fall back by design.
 const steering = read(STEERING);
+// A text read in a spelling the catalogue no longer publishes matches nothing, and nothing would read as all green.
+if (!DECORATOR_RE.test(steering)) fail(`${STEERING} spells no decorator as the catalogue does (${decorator?.opens})`);
+DECORATOR_RE.lastIndex = 0;
 steering.split("\n").forEach((line, n) => {
   const at = `${STEERING}:${n + 1}`;
   for (const m of line.matchAll(DECORATOR_RE)) {
     const [name, ...pairs] = m[1].split(PAIR_SEP).map((part) => part.trim());
-    if (!views.has(name)) fail(`${at}  @{view:${name}} names no view this package ships`);
+    if (!views.has(name)) fail(`${at}  ${OPEN}${name}${CLOSE} names no view this package ships`);
     for (const pair of pairs) {
       const key = pair.slice(0, pair.indexOf(NAME_MARK));
       if (!attributes.has(key)) fail(`${at}  ${key || pair} is no attribute of the decorator`);
@@ -103,7 +111,7 @@ if (tones === undefined) {
   }
 }
 
-// The one claim that is STRUCTURAL rather than a shade: `@{view:hr, tone:gold}` draws a plain rule, whatever is written.
+// The one claim that is STRUCTURAL rather than a shade: `[view:hr, tone:gold]: #` draws a plain rule, whatever is written.
 const defaults = paragraph(DEFAULTS_ANCHOR);
 if (defaults === undefined) {
   fail(`${STEERING} no longer says which view spends no tone`);

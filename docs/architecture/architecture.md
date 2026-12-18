@@ -26,7 +26,7 @@ Retention follows the same logic. A zone still arriving (an open fence, a decora
 
 > A delta already shown can never be taken back.
 
-That constraint dictates the whole design, and it leaves an accepted residue: a carrier token cut mid-way (`@{view:ta`) can reach the screen raw before it completes.
+That constraint dictates the whole design, and it leaves an accepted residue: a carrier token cut mid-way (`[view:ta`) can reach the screen raw before it completes.
 
 ## 3. The width polyfill
 

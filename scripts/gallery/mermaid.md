@@ -1,4 +1,4 @@
-@{view:mermaid}
+[view:mermaid]: #
 ```mermaid
 flowchart LR
     A[commit] --> B{verify}

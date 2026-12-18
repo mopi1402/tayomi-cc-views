@@ -1,4 +1,4 @@
-@{view:split}
+[view:split]: #
 ```mermaid
 flowchart TD
     A[commit] --> B{verify}

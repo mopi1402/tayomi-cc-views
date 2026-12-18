@@ -1,4 +1,4 @@
-@{view:aside}
+[view:aside]: #
 ```mermaid
 flowchart TD
     A[message] --> B[hook]

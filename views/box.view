@@ -4,7 +4,7 @@
 # The way in is a decorator over a plain markdown table, which is the whole point: where
 # this hook does not run, the reader still gets a real table.
 #
-#   @{view:box}
+#   [view:box]: #
 #   | TL;DR | |
 #   | --- | --- |
 #   | SAID | - the flaky retry test is fixed, root cause was a shared fixture |
@@ -40,9 +40,9 @@
 # The tone slot colours the LABEL and the BAR together and nothing else, so a box is one
 # colour and never a rainbow:
 #
-#   @{view:box}                 the default below, grey
-#   @{view:box, tone:cyan}      labels and bars cyan, the text still white
-#   @{view:box, type:warning}   yellow, and the message still says what it IS
+#   [view:box]: #                 the default below, grey
+#   [view:box, tone:cyan]: #      labels and bars cyan, the text still white
+#   [view:box, type:warning]: #   yellow, and the message still says what it IS
 #
 # The bar is U+258E, the one wrap.ts calls GUTTER_BAR, and it is not decoration: it is the
 # glyph a continuation row is REDRAWN with, so it has to be the same one. Consecutive rows

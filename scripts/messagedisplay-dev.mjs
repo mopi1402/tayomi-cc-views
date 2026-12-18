@@ -1,5 +1,5 @@
 // This repo's OWN MessageDisplay hook, wired in .claude/settings.json so a session opened at the ROOT is dressed by
-// this working tree. Without it a fresh clone renders every `@{view:...}` raw, in the repo that owns the engine.
+// this working tree. Without it a fresh clone renders every `[view:...]: #` raw, in the repo that owns the engine.
 //
 // Why a wrapper and not the packaged bin: dist/ is gitignored, so `dist/bin/messagedisplay.js` does not exist in a
 // clone and Claude Code would report a missing command on every message. THIS file is versioned.

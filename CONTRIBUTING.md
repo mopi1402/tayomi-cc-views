@@ -31,7 +31,7 @@ pnpm verify           # all of the above, then the pack gate
 
 ## The session you work in is dressed by your own build
 
-A clone comes wired: `.claude/settings.json` registers a MessageDisplay hook on `scripts/messagedisplay-dev.mjs`, so a session opened at the repo ROOT renders through the engine sitting in your `dist/`. Without it every `@{view:...}` shows raw here, in the repo that owns the engine.
+A clone comes wired: `.claude/settings.json` registers a MessageDisplay hook on `scripts/messagedisplay-dev.mjs`, so a session opened at the repo ROOT renders through the engine sitting in your `dist/`. Without it every `[view:...]: #` shows raw here, in the repo that owns the engine.
 
 **The loop is `pnpm build`, and that is all of it.** No pack, no publish, no install: the chain in [manual-checks.md](docs/contributing/manual-checks.md) exists to prove the PACKAGE inside a real consumer, and none of it stands between an edit and this screen.
 
@@ -50,7 +50,7 @@ The second is the one worth having, and the reason it is a line and not a band: 
 
 If you also run a MessageDisplay hook from a plugin, both are registered, each receives the ORIGINAL delta, and the host keeps the LAST defined answer, an order that is not yours to choose ("Two engines can draw the same message" in [caveats.md](docs/caveats.md)). The register is what keeps that livable: each engine draws the zones it WINS, and where every claim speaks the composition protocol, one assembler answers the flush alone. A box in this repo may still come from the published engine rather than from your working tree, with nothing on screen saying which.
 
-Ask for `@{view:welcome}`: the box names the engine that drew it, version included.
+Ask for `[view:welcome]: #`: the box names the engine that drew it, version included.
 
 ## The inner loop: render without any hook
 

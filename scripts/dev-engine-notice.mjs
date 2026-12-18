@@ -19,7 +19,7 @@ const DIST = path.join(REPO, "dist");
 const NOT_BUILT = ".test.ts";
 
 const BUILD = "pnpm build";
-const HEALTH_CHECK = "@{view:welcome}";
+const HEALTH_CHECK = "[view:welcome]: #";
 
 const MS = 1000;
 const SEC_PER_MIN = 60;

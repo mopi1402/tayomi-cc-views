@@ -2,7 +2,7 @@
 #
 # Summoned by a LONE decorator line, no data to improvise:
 #
-#   @{view:eyetest, tone:gold}
+#   [view:eyetest, tone:gold]: #
 #
 # Only this folder carries this view, and the box names itself, so the screen tells
 # you which engine answered:

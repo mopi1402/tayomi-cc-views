@@ -205,7 +205,7 @@
       },
       {
         "kind": "decorator",
-        "opens": "@{view:<view>}",
+        "opens": "[view:<view>]: #",
         "closedBy": null,
         "carries": "the plain markdown on the NEXT line, which still reads where this engine does not run",
         "attributes": [

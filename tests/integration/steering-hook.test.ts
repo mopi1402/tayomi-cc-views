@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { steeringPayload, pluginRoot } from "../../hooks/steering.mjs";
+import { DECORATOR_CLOSE, DECORATOR_HINT } from "../../src/data/markup.js";
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const EVENT = "SessionStart";
@@ -27,7 +28,7 @@ const MANIFEST = "package.json";
 /** Nothing this package ships, so a text carrying it can only have come from the install below. */
 const INSTALLED_TEXT = "Draw only what the installed engine resolves.";
 /** A view name the shipped copy teaches, which is how a briefing is told from the install's. */
-const OWN_TEXT = "@{view:columns}";
+const OWN_TEXT = `${DECORATOR_HINT}columns${DECORATOR_CLOSE}`;
 
 /** An install of the engine under `dir`, shipping `text`, or shipping no steering file at all when null. */
 function installEngine(dir: string, text: string | null): void {
@@ -70,7 +71,7 @@ describe("the SessionStart hook the plugin ships", () => {
     // The note opens the file, so it would ride at the head of every session's context: the one place a
     // reader would take "written for an agent, gated by check-steering" as an instruction to follow.
     const { additionalContext } = await injected(pluginRoot());
-    expect(additionalContext).toContain("@{view:columns}");
+    expect(additionalContext).toContain(OWN_TEXT);
     expect(additionalContext).not.toContain("<!--");
     expect(additionalContext).not.toContain("check-steering");
     expect(additionalContext.startsWith("Draw")).toBe(true);

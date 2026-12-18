@@ -1,13 +1,14 @@
 Draw what must not be missed, never ordinary prose. Enumerable facts of one shape (options, layers,
 versions, counts) are such a draw: they go under `columns` or `lines`, and prose keeps the reasoning,
 never the enumeration. Put the decorator line IMMEDIATELY above ordinary markdown, with no blank line
-between them.
+between them, and a blank line ABOVE it: markdown hides that line only there, so wherever nothing draws,
+the reader sees plain markdown and no token.
 
 Rows split into columns, two to eight side by side while they fit the terminal. A table that does not fit
 draws each row as an entry, one `Header: value` line per cell under its first:
 
 ```
-@{view:columns}
+[view:columns]: #
 | Item | Info |
 | --- | --- |
 | Status | all green |
@@ -17,14 +18,14 @@ The header row is REQUIRED, as it is in any markdown table: a table without one 
 nothing is drawn, the block printing itself as raw text instead. Its cells may be empty (`|  |  |`) when
 the table wants no visible header.
 
-The same table under `@{view:lines}` is ruled under each entry instead of split.
+The same table under `[view:lines]: #` is ruled under each entry instead of split.
 
 A framed block, for the one summary a reader must not scroll past. Its header row is the FRAME and not
 column names: the first cell is the title, the last is a badge set into the top rule. An empty label
 cell continues the section above:
 
 ```
-@{view:box}
+[view:box]: #
 | TL;DR | |
 | --- | --- |
 | SAID | the flaky retry test is fixed, a shared fixture was the cause |
@@ -35,7 +36,7 @@ One alert band, for the one fact a reader must not skim past: a risk, a blocked 
 that changes the decision. Never two in an answer, since a screen carrying three bands carries none:
 
 ```
-@{view:banner}
+[view:banner]: #
 > [!WARNING]
 > two flaky suites, publication is blocked
 ```
@@ -43,14 +44,14 @@ that changes the decision. Never two in an answer, since a screen carrying three
 One sentence set apart, colour only:
 
 ```
-@{view:quote, tone:gold}
+[view:quote, tone:gold]: #
 > the line you would have written anyway
 ```
 
 A rule on its own:
 
 ```
-@{view:hr}
+[view:hr]: #
 ```
 
 <!-- needs:diagram -->
@@ -59,7 +60,7 @@ lifecycle. The decorator sits over an ordinary mermaid fence, which is the ONLY 
 fence stays a diagram that draws itself anywhere this hook does not run.
 
 ````
-@{view:mermaid}
+[view:mermaid]: #
 ```mermaid
 flowchart TD
     A[source] --> B[render]
@@ -73,7 +74,7 @@ is a quote, and any decorated zone can be a side. One blank line may part the tw
 written first needs it. Too narrow for two columns, the sides stack.
 
 ````
-@{view:split}
+[view:split]: #
 ```mermaid
 flowchart TD
     A[source] --> B[render]
@@ -91,7 +92,7 @@ whole, until the zone's height is filled; the rest returns to the full width. A 
 another aside ends the column. Too narrow for a column of text, the zone draws alone.
 
 ````
-@{view:aside}
+[view:aside]: #
 ```mermaid
 flowchart TD
     A[source] --> B[render]

@@ -7,13 +7,14 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DECORATOR_HINT, decoratedZones, renderDecorated } from "./carrier/decorator.js";
+import { decoratedZones, holdsDecorator, renderDecorated } from "./carrier/decorator.js";
 import { TAKES } from "./data/grammar.js";
 import { FIELD_CONTENT, FIELD_FLOW } from "./data/language.js";
 import type { RenderOptions } from "./options.js";
 import type { Scope } from "./scope.js";
 import { ANSI_RE, TAG_SOURCE } from "./style.js";
-import { defaultViewsPath, loadTemplate } from "./template/load.js";
+import { loadTemplate } from "./template/load.js";
+import { defaultViewsPath } from "./platform/view-dirs.js";
 import type { Template } from "./template/parse.js";
 import { traceView, type Traced } from "./template/render.js";
 import { parseData } from "./template/view-data.js";
@@ -143,7 +144,7 @@ export function check(name: string, block = "", options?: RenderOptions): Findin
   try {
     tpl = loadTemplate(name, dirs);
     // Loaded FIRST either way: a name resolving to no file is the author's error before any carrier is chosen.
-    if (block.includes(DECORATOR_HINT)) return checkDecorated(name, block, dirs, tpl, options);
+    if (holdsDecorator(block)) return checkDecorated(name, block, dirs, tpl, options);
     traced = traceView(name, data, dirs, undefined, options);
   } catch (e) {
     return [caught(e)];

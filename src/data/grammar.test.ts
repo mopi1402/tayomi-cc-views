@@ -8,18 +8,19 @@ import { describe, it, expect } from "vitest";
 import { BOX, ENDBOX, HEAD, RULE, EACH, END } from "./language.js";
 import * as LANG from "./language.js";
 import { CLOSES, IN_BOX, IN_EACH, READS, TAKES, TOP, opensContainers, readsHere } from "./grammar.js";
-import { renderBody } from "../template/directives.js";
+import { renderBody, type Canvas } from "../template/directives.js";
 import { RULE_MARK } from "../layout/marks.js";
 import type { Scope, Tables } from "../scope.js";
 
 const LIMIT = 60;
 const NO_TABLES: Tables = {};
+const CANVAS: Canvas = { limit: LIMIT, viewsPath: "", drawing: [], inPicture: false };
 const TITLE = "a title";
 /** One substitution, spelled once: the loop cases below all draw the same field. */
 const SLOT = "${w}";
 
 const render = (body: string[], scope: Scope = {}, lists: Record<string, string[]> = {}): string[] =>
-  renderBody(body, scope, NO_TABLES, lists, LIMIT, "");
+  renderBody(body, scope, NO_TABLES, lists, CANVAS);
 
 /** A word taken out of an entry, put back whatever the assertion does, since the table is module state. */
 function without(container: keyof typeof READS, word: string, run: () => void): void {

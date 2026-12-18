@@ -1,6 +1,6 @@
 # markdown.view: markdown drawn to the width it is given, a split's prose side first of all.
 #
-#   @{view:split}
+#   [view:split]: #
 #   ```mermaid
 #   flowchart TD
 #       A[source] --> B[render]
@@ -12,7 +12,7 @@
 #   ```
 #
 # A bare ```markdown fence under a split takes this view, as a bare quote takes quote.view.
-# @{view:markdown} over the same fence draws it alone, at the terminal's width.
+# [view:markdown]: # over the same fence draws it alone, at the terminal's width.
 #
 # @markdown hands the body its source DRAWN (src/markdown.ts): headings bold, lists and
 # quotes hanging from their marker, rules across the width, code indented, paragraphs

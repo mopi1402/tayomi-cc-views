@@ -2,7 +2,7 @@
 # native markdown table. The decorator hands the template ONE field, `rows`,
 # so everything here lives in the rows: criteria as labels, and the verdict as
 # a last row whose label the map below turns into a green chip.
-#   @{view:compare}
+#   [view:compare]: #
 #   | Criterion | Finding |
 #   | --- | --- |
 #   | speed   | option A wins, 3x |

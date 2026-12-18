@@ -1,4 +1,4 @@
-@{view:markdown}
+[view:markdown]: #
 ```markdown
 ## Release 2.8.0
 The engine draws **markdown** to the width it is given.

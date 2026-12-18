@@ -1,4 +1,4 @@
-@{view:columns}
+[view:columns]: #
 | Model | Context | $ in / out | Reach for it when |
 | --- | --- | --- | --- |
 | Haiku 4.5 | 200k | $1 / $5 | the answer has to land now |

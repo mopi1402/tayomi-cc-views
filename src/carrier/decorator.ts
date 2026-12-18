@@ -39,6 +39,8 @@ import {
 import {
   DECORATOR_CLOSE,
   DECORATOR_HINT,
+  LEGACY_DECORATOR_CLOSE,
+  LEGACY_DECORATOR_HINT,
   DIAGRAM_INFO,
   MARKDOWN_INFO,
   FENCE,
@@ -47,13 +49,11 @@ import {
   QUOTE_MARK,
   TABLE_MARK,
 } from "../data/markup.js";
-import { renderColumn, renderView, type Dressing } from "../template/render.js";
+import { renderColumn, renderView, type Column, type Dressing } from "../template/render.js";
 import { composeFlow, composeSplit, type Side } from "../layout/aside.js";
-import { maxBoxWidth } from "../platform/tty-width.js";
 import { printedWidth } from "../layout/measure.js";
 import { loadTemplate, resolvesView } from "../template/load.js";
-import { defersView } from "../platform/peers.js";
-import { DECORATED_ZONE, pieceFor, publishPiece, publishRaw, zoneKey } from "../platform/compose.js";
+import { defersView, DECORATED_ZONE, pieceFor, publishPiece, publishRaw, zoneKey } from "../platform/fleet.js";
 import { namedFields } from "../template/view-data.js";
 import { ANSI_RE, holdLeadingBlank, inertText } from "../style.js";
 import { fenceAt, fenceSpans, type Fence } from "./fences.js";
@@ -65,9 +65,18 @@ import {
   type Outcome,
 } from "../host.js";
 import type { RenderOptions } from "../options.js";
+import { drawnFor, laysPicture, leavesTerminal } from "../picture/picture.js";
+import { platform } from "../platform/platform.js";
 import type { Scope } from "../scope.js";
 
-export { DECORATOR_HINT };
+/** Every spelling read, the taught one first: a pair of what opens the line and what ends it. */
+const FORMS = [
+  [DECORATOR_HINT, DECORATOR_CLOSE],
+  [LEGACY_DECORATOR_HINT, LEGACY_DECORATOR_CLOSE],
+] as const;
+
+/** Whether a text can hold a decorator at all, in any spelling: the cheap test before any line is read. */
+export const holdsDecorator = (text: string): boolean => FORMS.some(([hint]) => text.includes(hint));
 
 // Parsed by string, not by one composed regex: an optional inner group plus a trailing anchor backtracks on a near-miss
 // (the lesson directives.ts already paid for), and the SAST gate rightly refuses the shape.
@@ -87,8 +96,9 @@ interface Decorator extends Dressing {
 // ALONE on its line (whitespace aside), which is what keeps a decorator quoted in prose from engaging anything.
 function parseDecorator(line: string): Decorator | null {
   const t = line.trim();
-  if (!t.startsWith(DECORATOR_HINT) || !t.endsWith(DECORATOR_CLOSE)) return null;
-  const inner = t.slice(DECORATOR_HINT.length, -DECORATOR_CLOSE.length);
+  const form = FORMS.find(([hint, close]) => t.startsWith(hint) && t.endsWith(close));
+  if (form === undefined) return null;
+  const inner = t.slice(form[0].length, -form[1].length);
   const [view, ...attrs] = inner.split(ATTR_SEP).filter((part) => part !== "");
   if (view == null || !NAME_RE.test(view)) return null;
   const deco: Decorator = { view };
@@ -550,29 +560,48 @@ function splitAt(lines: string[], fences: Fence[], starts: number[], at: number,
   return { sides, end: next, open: next >= stop };
 }
 
-/** A zone drawn as a column: asked again at another width, or under a height ceiling. */
-function sideOf(
-  side: Zone,
-  dirs: string | string[],
-  options?: RenderOptions,
-  host?: DisplayHost,
-  cwd?: string
-): Side {
-  const dressing = dressingOf(side);
-  return (width, height) => {
-    const drawIn = (data: Scope, w?: number): string =>
-      renderColumn(side.deco.view, data, dirs, undefined, options, dressing, { width: w ?? width, height });
+/** A zone drawn at the width its options give, or in a column of a split or an aside. */
+type ZoneDraw = (options: RenderOptions | undefined, column?: Column) => string[];
+
+/** The one way a zone is read and drawn: read again at every width, the host asked once per reading. */
+function drawerOf(zone: Zone, dirs: string | string[], host?: DisplayHost, cwd?: string): ZoneDraw {
+  const view = zone.deco.view;
+  const dressing = dressingOf(zone);
+  const unread = { data: {}, bare: {} };
+  const injections = new Map<Scope, Scope | undefined>();
+  return (options, column) => {
+    const render = (data: Scope, injected: Scope | undefined, width?: number): string =>
+      column === undefined
+        ? renderView(view, data, dirs, injected, width === undefined ? options : { ...options, width }, dressing)
+        : renderColumn(view, data, dirs, injected, options, dressing, { ...column, width: width ?? column.width });
     const read =
-      side.payload === null
-        ? { data: {}, bare: {} }
-        : readingOf(side.payload, side.deco.view, dirs, dressing.type, width, drawIn);
-    const injected = host?.inject?.(side.deco.view, namedFields(read.bare), cwd);
-    const rendered = renderColumn(side.deco.view, read.data, dirs, injected, options, dressing, { width, height });
-    const shown = rendered.replace(TRAILING_BLANKS_RE, "");
-    if (shown.trim() === "") throw new Error(`view ${side.deco.view}: rendered hollow`);
-    return shown.split("\n");
+      zone.payload === null
+        ? unread
+        : readingOf(zone.payload, view, dirs, dressing.type, column?.width ?? platform().width(options), (d, w) =>
+            render(d, undefined, w)
+          );
+    // The host is handed the PARSED zone as WRITTEN (`bare`), in the grammar a block hands over and with lists
+    // unsplit: the styled cells and their marks are the render's alone.
+    if (!injections.has(read.bare)) injections.set(read.bare, host?.inject?.(view, namedFields(read.bare), cwd));
+    // Raw over hollow, the narrowest of the three readings: render.ts owns the other two, and what is left here is
+    // both of them passing while the fields all arrived BLANK (.tayomi/specs/fix/carrier-guards.md).
+    const shown = render(read.data, injections.get(read.bare)).replace(TRAILING_BLANKS_RE, "");
+    if (shown.trim() === "") throw new Error(`view ${view}: rendered hollow`);
+    return shown.split(NL);
   };
 }
+
+/** A drawer's rows as one text, for what leaves as a whole. */
+const textOf =
+  (draw: ZoneDraw) =>
+  (options: RenderOptions | undefined): string =>
+    draw(options).join(NL);
+
+/** A drawer as a column of a layout, at the options it is drawn under. */
+const columnOf =
+  (draw: ZoneDraw, options: RenderOptions | undefined): Side =>
+  (width, height) =>
+    draw(options, { width, height });
 
 /** One unit written after an aside's zone: a decorated zone, or a run of prose with the code fences inside it. */
 interface Unit {
@@ -627,6 +656,20 @@ function flowAt(
   return { units, open: false };
 }
 
+/** A fence under a view that takes one: a fence its view refuses is refused, as a terminal refuses it. */
+function isDiagram(zone: Zone, dirs: string | string[]): boolean {
+  if (zone.form !== PAYLOAD_FENCE) return false;
+  try {
+    return loadTemplate(zone.deco.view, dirs, dressingOf(zone).type).payload === PAYLOAD_FENCE;
+  } catch {
+    return false;
+  }
+}
+
+/** A diagram zone's fence as written, without the decorator line that named its view. */
+const fenceOf = (zone: Zone, lines: readonly string[]): string[] =>
+  lines.slice(parseDecorator(lines[zone.at]) === null ? zone.at : zone.at + 1, zone.end);
+
 /** An aside as drawn: its rows, the first line past what it took, and whether the column can still take more. */
 interface Float {
   rows: string[];
@@ -653,10 +696,10 @@ function floatAt(
     const view = BARE_SIDE_VIEWS[PAYLOAD_MARKDOWN];
     return { deco: { view }, payload, refused: false, at: zone.at, end: zone.at, form: PAYLOAD_MARKDOWN };
   };
-  const units = flow.units.map((unit) => sideOf(unit.zone ?? prose(unit.prose!), dirs, options, host, cwd));
-  const figureSide = sideOf(figure, dirs, options, host, cwd);
-  const content = maxBoxWidth(options);
-  const drawn = composeFlow(figureSide, units, content);
+  const units = flow.units.map((unit) => columnOf(drawerOf(unit.zone ?? prose(unit.prose!), dirs, host, cwd), options));
+  const figureSide = columnOf(drawerOf(figure, dirs, host, cwd), options);
+  const content = platform().width(options);
+  const drawn = composeFlow(figureSide, units, content, laysPicture(options));
   // Nothing beside it, the zone draws alone at the full width: a column holding nothing is a bar and a hole.
   if (drawn === undefined || drawn.taken === 0) {
     return { rows: figureSide(content), end: figure.end, open: drawn !== undefined && flow.open && !units.length };
@@ -735,7 +778,7 @@ export function renderDecorated(
   host?: DisplayHost,
   cwd?: string
 ): Decorated {
-  if (!text.includes(DECORATOR_HINT)) return { out: text, outcome: null, refusals: [] };
+  if (!holdsDecorator(text)) return { out: text, outcome: null, refusals: [] };
   const lines = text.split("\n");
   const fences = fenceSpans(text);
   const starts = lineStarts(lines);
@@ -743,6 +786,7 @@ export function renderDecorated(
   const strictView = strict?.view;
   let outcome: Outcome | null = null;
   const refusals: ZoneRefusal[] = [];
+  const drawer = (zone: Zone): ZoneDraw => drawerOf(zone, dirs, host, cwd);
   const refused = (view: string, reason: unknown): void => {
     refusals.push({ view, reason: reason instanceof Error ? reason.message : String(reason) });
   };
@@ -795,7 +839,7 @@ export function renderDecorated(
       // never to show. The whole zone goes with the line, or the payload would follow the host's line raw.
       if (zone.deco.view === strictView && strict !== undefined) {
         outcome = failedOutcome(reason);
-        const shown = strictLine(strict);
+        const shown = drawnFor(options, strict.view, () => strictLine(strict));
         // Only the lines its shape can CLAIM go with the replacement: the run also swallows prose and zones that were
         // never the payload's, and those are rescanned exactly as the non-strict path rescans them.
         const claimed = claimedEnd(lines, i);
@@ -808,6 +852,29 @@ export function renderDecorated(
       out.push(lines[i]);
       continue; // a refused payload's lines follow untouched: raw markdown, valid anyway
     }
+    // In a picture a diagram stays a native fence, and a layout holding one, or any aside, stacks.
+    // A host laying zones out is handed each one drawn, a diagram with its fence beside it.
+    const diagram = (z: Zone): boolean => isDiagram(z, dirs);
+    const laid = options?.lay !== undefined;
+    if (leavesTerminal(options) && !laid && (diagram(zone) || zone.deco.view === ASIDE_VIEW || zone.sides?.some(diagram))) {
+      try {
+        const parts = diagram(zone)
+          ? [fenceOf(zone, lines)]
+          : zone.sides!.map((side) => {
+              if (diagram(side)) return fenceOf(side, lines);
+              return [drawnFor(options, side.deco.view, textOf(drawer(side)))];
+            });
+        const shown = parts.map((part) => part.join(NL)).join(NL + NL);
+        publishPiece(key, zone.end - i, shown);
+        out.push(...shown.split(NL));
+      } catch (e) {
+        refused(zone.deco.view, e);
+        publishRaw(key);
+        out.push(...lines.slice(i, zone.end));
+      }
+      i = zone.end - 1;
+      continue;
+    }
     if (zone.deco.view === ASIDE_VIEW) {
       try {
         const float = floatAt(lines, fences, starts, zone, lines.length, dirs, options, host, cwd);
@@ -818,9 +885,10 @@ export function renderDecorated(
           publishRaw(zoneKey(DECORATED_ZONE, flowed.deco.view, nth(flowed.deco.view)));
           at = flowed.end - 1;
         }
-        const shown = holdLeadingBlank(float.rows.join("\n"));
+        // Measured above, since what it took decides where the zone ends: the surface is handed the rows as one zone.
+        const shown = holdLeadingBlank(drawnFor(options, zone.deco.view, () => float.rows.join(NL)));
         publishPiece(key, float.end - i, shown);
-        out.push(...shown.split("\n"));
+        out.push(...shown.split(NL));
         i = float.end - 1;
       } catch (e) {
         refused(zone.deco.view, e);
@@ -832,10 +900,12 @@ export function renderDecorated(
     if (zone.sides !== undefined) {
       const sides = zone.sides;
       try {
-        const drawn = sides.map((side) => sideOf(side, dirs, options, host, cwd));
-        const shown = holdLeadingBlank(composeSplit(drawn[0], drawn[1], maxBoxWidth(options)).join("\n"));
+        const drawers = sides.map(drawer);
+        const drawSplit = (o: RenderOptions | undefined): string =>
+          composeSplit(columnOf(drawers[0], o), columnOf(drawers[1], o), platform().width(o), laysPicture(o)).join(NL);
+        const shown = holdLeadingBlank(drawnFor(options, zone.deco.view, drawSplit));
         publishPiece(key, zone.end - i, shown);
-        out.push(...shown.split("\n"));
+        out.push(...shown.split(NL));
       } catch (e) {
         // The WHOLE zone raw, never its sides rescanned: they spent no ordinal of their own in any count of the zones.
         refused(zone.deco.view, e);
@@ -845,42 +915,13 @@ export function renderDecorated(
       i = zone.end - 1;
       continue;
     }
-    const { deco, payload, end } = zone;
+    const { deco, end } = zone;
     try {
-      const dressing: Dressing = dressingOf(zone);
-      const drawAt = (d: Scope, width?: number): string =>
-        renderView(deco.view, d, dirs, undefined, width === undefined ? options : { ...options, width }, dressing);
-      const read =
-        payload === null
-          ? { data: {}, bare: {} }
-          : readingOf(payload, deco.view, dirs, dressing.type, maxBoxWidth(options), drawAt);
-      const data: Scope = read.data;
-      // The host is handed the PARSED zone as WRITTEN (`bare`), in the grammar a block hands over and with lists
-      // unsplit: the styled cells and their marks are the render's alone.
-      const injected = host?.inject?.(deco.view, namedFields(read.bare), cwd);
-      const rendered = renderView(deco.view, data, dirs, injected, options, dressing);
-      // Raw over hollow, the narrowest of the three readings: render.ts owns the other two, and what is left here is
-      // both of them passing while the fields all arrived BLANK (.tayomi/specs/fix/carrier-guards.md).
-      if (rendered.trim() === "") {
-        const reason = `view ${deco.view}: rendered hollow`;
-        refused(deco.view, reason);
-        if (deco.view === strictView && strict !== undefined) {
-          outcome = failedOutcome(reason);
-          const shown = strictLine(strict);
-          publishPiece(key, end - i, shown);
-          out.push(shown);
-          i = end - 1;
-          continue;
-        }
-        publishRaw(key);
-        out.push(lines[i]);
-        continue;
-      }
+      const written = leavesTerminal(options) && diagram(zone) ? fenceOf(zone, lines).join(NL) : undefined;
+      const shown = holdLeadingBlank(drawnFor(options, deco.view, textOf(drawer(zone)), written));
       if (deco.view === strictView) outcome = okOutcome();
-      // The render's own trailing blank is dropped, so the zone keeps the line structure the raw table had around it.
-      const shown = holdLeadingBlank(rendered.replace(TRAILING_BLANKS_RE, ""));
       publishPiece(key, end - i, shown);
-      out.push(...shown.split("\n"));
+      out.push(...shown.split(NL));
       i = end - 1;
     } catch (e) {
       refused(deco.view, e);
@@ -888,7 +929,7 @@ export function renderDecorated(
         outcome = failedOutcome(e);
         // The zone goes with the line it replaces, or the raw markdown this view was promised never to show would
         // follow it.
-        const shown = strictLine(strict);
+        const shown = drawnFor(options, strict.view, () => strictLine(strict));
         publishPiece(key, end - i, shown);
         out.push(shown);
         i = end - 1;
@@ -916,7 +957,7 @@ export interface DecoratedZone {
  * Every anchored zone is reported, so an unreadable payload is visible as its view carrying NOTHING, not an absence.
  */
 export function decoratedZones(text: string): DecoratedZone[] {
-  if (!text.includes(DECORATOR_HINT)) return [];
+  if (!holdsDecorator(text)) return [];
   const lines = text.split("\n");
   const fences = fenceSpans(text);
   const starts = lineStarts(lines);
@@ -959,7 +1000,7 @@ export interface ZoneSpan {
  * out with the text can still grow.
  */
 export function zoneSpans(text: string): ZoneSpan[] {
-  if (!text.includes(DECORATOR_HINT)) return [];
+  if (!holdsDecorator(text)) return [];
   const lines = text.split("\n");
   const fences = fenceSpans(text);
   const starts = lineStarts(lines);
@@ -993,7 +1034,7 @@ export function cutStreamingDecorated(
   dirs?: string | string[],
   options?: RenderOptions
 ): string {
-  if (!text.includes(DECORATOR_HINT)) return text;
+  if (!holdsDecorator(text)) return text;
   const lines = text.split("\n");
   const fences = fenceSpans(text);
   const starts = lineStarts(lines);
