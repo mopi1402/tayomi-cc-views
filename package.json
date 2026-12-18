@@ -1,6 +1,6 @@
 {
   "name": "@tayomi/cc-views",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "type": "module",
   "description": "Template-driven terminal rendering for Claude Code's MessageDisplay hook: data blocks in, coloured views on screen, zero tokens spent on presentation.",
   "keywords": [
@@ -40,7 +40,16 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./mod": {
+      "types": "./src/mod.ts",
+      "default": "./src/mod.ts"
+    },
+    "./mod/measure": {
+      "types": "./src/native/measure.ts",
+      "default": "./src/native/measure.ts"
+    },
+    "./mod/bundle/*": "./dist/mod/*"
   },
   "bin": {
     "cc-views": "./dist/bin/cli.js",
@@ -52,7 +61,16 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
-      }
+      },
+      "./mod": {
+        "types": "./dist/mod.d.ts",
+        "default": "./dist/mod.js"
+      },
+      "./mod/measure": {
+        "types": "./dist/native/measure.d.ts",
+        "default": "./dist/native/measure.js"
+      },
+      "./mod/bundle/*": "./dist/mod/*"
     },
     "executableFiles": [
       "./dist/bin/cli.js",
@@ -60,7 +78,7 @@
     ]
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/build-mod.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
@@ -89,6 +107,7 @@
     "@types/node": "^25.6.0",
     "eslint": "^10.6.0",
     "eslint-plugin-security": "^4.0.1",
+    "rolldown": "1.2.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.62.1",
     "vitest": "^4.1.5"

@@ -27,8 +27,12 @@ const EXCLUDED = {
     "an executable's wiring: a shebang and a main() guard over parts tested elsewhere, and importing it RUNS it",
   "src/bin/session.ts":
     "an executable's wiring: a shebang and a main() guard over parts tested elsewhere, and importing it RUNS it",
+  "src/data/glyphs.ts":
+    "the furniture glyphs and nothing else, with no behaviour: a test here would restate the constants it reads",
   "src/data/markup.ts":
     "one word and the tokens derived from it, with no behaviour: a test here would restate the constants it reads",
+  "src/mod.ts":
+    "an entry re-exporting native/hook.ts, whose sidecar states it; tests/pure-core.test.ts holds what the entry reaches",
   "src/options.ts": "a public interface: types and JSDoc, no runtime behaviour to state",
 };
 
