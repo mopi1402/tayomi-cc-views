@@ -4,13 +4,14 @@
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { nativeViews, MEASURE_MODULE, type Hook, type NativeConfig, type On } from "./hook.js";
 import type { DisplayHost } from "../host.js";
 import { install } from "../platform/platform.js";
 import { nodePlatform } from "../platform/node.js";
 import { bundledViewsDir } from "../platform/view-dirs.js";
 import { isTag, renderTags, tagMark } from "../style.js";
-import { BLOCK_INFO, DECORATOR_CLOSE, DECORATOR_HINT, FENCE, MOD_ENV, NL } from "../data/markup.js";
+import { BLOCK_INFO, DECORATOR_CLOSE, DECORATOR_HINT, FENCE, MOD_ENV, NL, VIEWS_DIR } from "../data/markup.js";
 import { CAP_LEFT } from "../data/glyphs.js";
 import { zoneToken } from "../data/marks.js";
 import { ESC } from "../data/sgr.js";
@@ -50,6 +51,10 @@ const RESULT = "the step's result";
 const CUT = "the stream was cut";
 const SUBAGENT = "a1";
 const SESSION = "s1";
+/** A project keeping no view of its own. */
+const PROJECT = "/a/project";
+/** A plugin shipping the bundled views as its own. */
+const PLUGIN = path.dirname(bundledViewsDir());
 /** A paragraph written after an aside's zone, which flows in the column beside it. */
 const BESIDE = "Beside.";
 
@@ -86,7 +91,8 @@ function registered(config: NativeConfig = { views: VIEWS }, files: ModFs = disk
     },
     clock: { after: (_ms: number, fn: () => unknown) => void timers.push(fn) },
     env: { set: async (name: string, value: string) => void env.set(name, value) },
-    session: { id: async () => SESSION },
+    session: { id: async () => SESSION, root: async () => PROJECT },
+    plugin: { root: PLUGIN },
   } as Mod;
   const render = (text: string, requestId = "r1", surface = DESKTOP, columns = WIDE) =>
     hookOn<Render>("ui.render")($, { props: { text }, requestId, surface, viewport: { columns } }, (ev) => engine(ev.props.text)) as Promise<El>;
@@ -451,6 +457,14 @@ describe("the native views hook", () => {
       await render(fenced("content: drawn"), "r2");
       expect(reports).toBe(0);
     });
+  });
+
+  it("reads the project's views, then the ones its plugin ships, where the host names no search path", async () => {
+    const listed: string[] = [];
+    const files: ModFs = { ...diskFs, list: (dir) => (listed.push(dir), diskFs.list(dir)) };
+    const tree = await registered({}, files).render(REPLY);
+    expect(listed).toEqual([path.join(PROJECT, VIEWS_DIR), path.join(PLUGIN, VIEWS_DIR)]);
+    expect(textOf(tree)).toContain(BANNER_TEXT);
   });
 
   it("lends the palette the tags the host's views spend", () => {

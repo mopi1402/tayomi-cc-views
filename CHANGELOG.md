@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.1
+
+- The plugin carries the mod: installed from the marketplace, it draws every view with nothing to wire
+- `nativeViews` with no `views` reads the project's `views/`, then the plugin's own
+
 ## 3.0.0
 
 - A Claude Code mod draws every view, in the terminal and in Claude Desktop, with the surface's own elements: `nativeViews` from `@tayomi/cc-views/mod`

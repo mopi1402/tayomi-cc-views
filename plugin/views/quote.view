@@ -1,0 +1,43 @@
+# quote.view: a blockquote whose colour you choose. One bar down the left margin, the text
+# beside it, and nothing else. No frame, no title, no marker word.
+#
+# The way in is a decorator over a plain markdown quote, which is the whole point: where
+# this hook does not run, the reader still gets a real quote.
+#
+#   [view:quote]: #
+#   > the line you would have written anyway
+#
+# The quote must be followed by a BLANK LINE or end the message: prose on the very next
+# line joins the zone, no parser claims the mixture, and the raw text shows instead.
+#
+# The bar spends the TONE SLOT, so ONE file dresses every colour and no second template
+# ever has to exist:
+#
+#   [view:quote]: #                 the default below, dim
+#   [view:quote, tone:gold]: #      a look with no semantics attached
+#   [view:quote, type:warning]: #   yellow, and the message still says what it IS
+#
+# A marked quote picks the colour too and pays nothing for it: `[!WARNING]` alone on the
+# first line reaches this template as `type`, so the fallback is a native alert box and
+# the render is a yellow bar. The marker WORD is dropped on the way, deliberately: this
+# view draws a quote, not a band, and the word is banner.view's job.
+#
+# Every `>` line the author wrote is a line on screen, exactly as it is in the markdown
+# this falls back to. That is what `content` yields; a view drawing ONE band spends `flow`
+# instead, which is the same body with those breaks spent as spaces (banner.view).
+#
+# The glyph is U+258E, the one wrap.ts calls GUTTER_BAR, and that is not decoration: a
+# continuation row is REDRAWN from it, colour included, so it has to be that one, and it is
+# what puts the bar back at the head of a broken line as much as of a wrapped one.
+#
+# It only bites where something WRAPS, and nothing does outside a container: `@box bare`
+# buys the body machinery without the chrome, as banner.view buys it. Left to the terminal's
+# own soft wrap, a long quote starts its second row at the margin with no bar, and stops
+# reading as one quote at the very moment it gets long enough to need to.
+#
+# The content is emitted verbatim, so it carries whatever emphasis the message wrote. A
+# table handed to this view resolves nothing, and the raw markdown shows instead.
+@tone dim
+@box bare
+{{tone}}▎{{/}} ${content}
+@endbox

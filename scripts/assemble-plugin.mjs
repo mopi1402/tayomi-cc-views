@@ -1,9 +1,9 @@
 // The plugin, assembled into plugin/, which is what the marketplace points at: an install copies the source
 // directory WHOLE (no ignore mechanism exists, .gitignore included), so pointing it at the repo root shipped
-// node_modules and every dev artefact around it, 226 MB where the plugin needs four entries and no build.
+// node_modules and every dev artefact around it, 226 MB where the plugin needs five entries and the built mod.
 //
-// 100% copied from ENTRIES below, which lets its gate be a byte diff: --check compares in memory and fails on
-// any difference, a missing file, a stale one, and an extra one alike.
+// Every file is read from one source, which lets its gate be a byte diff: --check compares in memory and fails on
+// any difference, a missing file, a stale one, and an extra one alike. The mod is read from dist/, so build first.
 //
 // Run via `pnpm assemble:plugin` (write) or `pnpm check:plugin` (gate, wired into `pnpm verify`).
 
@@ -13,8 +13,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = "plugin";
-/** What an install needs and nothing else: the manifest, the hook, the briefing, the skill. Versioned files, no build. */
-const ENTRIES = [".claude-plugin/plugin.json", "hooks", "agent", "skills"];
+/** What an install needs and nothing else: the manifest, the hooks, the briefing, the skill, the views. */
+const ENTRIES = [".claude-plugin/plugin.json", "hooks", "agent", "skills", "views"];
+/** The mod `pnpm build` wrote, laid beside the hooks module that imports it. */
+const BUILT = { from: path.join("dist", "mod"), to: "hooks" };
 /** The marketplace entry this directory exists for: what an install copies is what this script wrote. */
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 const SOURCE = `./${OUT_DIR}`;
@@ -40,15 +42,19 @@ function copied(out) {
   return walk(".").map((rel) => path.normalize(rel)).sort();
 }
 
-const files = ENTRIES.flatMap(filesUnder);
+/** Each file the plugin carries: where it is read from, and where it lies in the plugin. */
+const files = [
+  ...ENTRIES.flatMap(filesUnder).map((rel) => ({ from: rel, to: rel })),
+  ...filesUnder(BUILT.from).map((rel) => ({ from: rel, to: path.join(BUILT.to, path.relative(BUILT.from, rel)) })),
+];
 
 function assemble() {
   const out = path.join(ROOT, OUT_DIR);
   fs.rmSync(out, { recursive: true, force: true });
-  for (const rel of files) {
-    const to = path.join(out, rel);
+  for (const file of files) {
+    const to = path.join(out, file.to);
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), to);
+    fs.copyFileSync(path.join(ROOT, file.from), to);
   }
   console.log(`assemble-plugin: ${OUT_DIR}/ holds ${files.length} files`);
 }
@@ -60,15 +66,15 @@ function check() {
   if (!(marketplace.plugins ?? []).some((p) => p.source === SOURCE)) {
     failures.push(`${MARKETPLACE} points no plugin at ${SOURCE}`);
   }
-  for (const rel of files) {
-    const copy = path.join(out, rel);
-    if (!fs.existsSync(copy)) {
-      failures.push(`${OUT_DIR}/${rel} is missing`);
-    } else if (!fs.readFileSync(copy).equals(fs.readFileSync(path.join(ROOT, rel)))) {
-      failures.push(`${OUT_DIR}/${rel} differs from ${rel}`);
+  for (const { from, to } of files) {
+    const laid = path.join(out, to);
+    if (!fs.existsSync(laid)) {
+      failures.push(`${OUT_DIR}/${to} is missing`);
+    } else if (!fs.readFileSync(laid).equals(fs.readFileSync(path.join(ROOT, from)))) {
+      failures.push(`${OUT_DIR}/${to} differs from ${from}`);
     }
   }
-  const wanted = new Set(files);
+  const wanted = new Set(files.map((file) => file.to));
   for (const rel of copied(out)) {
     if (!wanted.has(rel)) failures.push(`${OUT_DIR}/${rel} matches no source entry`);
   }

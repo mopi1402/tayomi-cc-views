@@ -143,7 +143,7 @@ Four kinds mermaid knows are NOT drawn: `requirementDiagram`, `sankey`, `radar` 
 
 ### Use the skill
 
-The `write-view` skill is the **fastest** way: it teaches your agent the whole procedure, and it installs from this repo, not from npm. It carries the skill, never the engine: the hook above draws, this teaches. Install both.
+The `write-view` skill is the **fastest** way: it teaches your agent the whole procedure, and it installs from this repo, not from npm. As a plugin it also carries the mod, which draws by itself on a Claude Code that runs mods. `npx skills add` carries the skill alone: the hook above draws, this teaches.
 
 ```bash
 # as a plugin
@@ -224,7 +224,9 @@ A Claude Code that runs mods draws the views through one, in the terminal and in
 
 <img src="docs/images/desktop-mod-split.png" alt="Claude Desktop in its light theme: a split drawn by the mod, a flowchart on the left, a heading and four bullets in the column beside it, and a framed TL;DR below" width="689"/>
 
-The mod ships built in `dist/mod/`: lay its three files beside your plugin's hooks module, and register it with your views:
+**The plugin installs it**, nothing to wire: `/plugin install cc-views@tayomi-cc-views` draws your project's `views/`, then the views shipped in the box.
+
+A plugin of your own carries it too. The mod ships built in `dist/mod/`: lay its three files beside your plugin's hooks module, and register it with your views:
 
 ```ts
 // hooks/register.tsx, beside cc-views.mjs, cc-views-mermaid.mjs and cc-views-measure.js
@@ -234,7 +236,7 @@ import { nativeViews } from "./cc-views.mjs";
 export const register: Register = (on) => nativeViews(on, { views: ["/path/to/my-plugin/views"] });
 ```
 
-A host with a part in its zones passes it as `host`, the `inject` and `strict` its MessageDisplay hook passes: `nativeViews(on, { views, host: { inject, strict } })`. Both run inside the mod, where no Node module is reachable.
+Leave `views` out and the mod reads the project's `views/`, then your plugin's. A host with a part in its zones passes it as `host`, the `inject` and `strict` its MessageDisplay hook passes: `nativeViews(on, { views, host: { inject, strict } })`. Both run inside the mod, where no Node module is reachable.
 
 Keep the MessageDisplay hook beside it: in the session the mod draws, the hook leaves the reply alone, and a Claude Code without mods keeps drawing through the hook.
 

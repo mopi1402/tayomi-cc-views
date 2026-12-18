@@ -42,6 +42,12 @@ Nothing fires when a transcript is displayed again, and nothing restores the dre
 
 > **Boundary:** Claude Code has no re-display hook, and half of this is the feature: a plain transcript costs zero presentation tokens and any tool can read it. Under the mod a resumed session shows its views again, the transcript unchanged (measured 2026-11-08).
 
+### Without the mod, Claude Code 2.1.352 and later print a view's colour codes
+
+The hook's drawing shows its escape codes as text, `␛[33m` and the like, in place of colours. Claude Code 2.1.341 still drew them. Install the plugin, whose mod draws the views: `/plugin install cc-views@tayomi-cc-views`.
+
+> **Boundary:** Claude Code, which prints the escape character of a hook's answer as a visible glyph (measured 2026-12-18).
+
 ### Under the mod, the top of a long reply can stay raw in the terminal
 
 On the terminal's main screen, a reply taller than the window scrolls its first lines out of view before the mod has drawn them. They stay as the model wrote them: the decorator line, then plain markdown. Press `Ctrl+O` twice: Claude Code prints the transcript again and every view is drawn, at the current width.

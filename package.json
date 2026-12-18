@@ -96,7 +96,7 @@
     "check:skill": "node scripts/check-skill.mjs",
     "check:steering": "node scripts/check-steering.mjs",
     "sync:version": "node scripts/sync-version.mjs",
-    "version": "node scripts/sync-version.mjs && node scripts/assemble-plugin.mjs && git add .claude-plugin src/data/engine.ts plugin"
+    "version": "node scripts/sync-version.mjs && pnpm build && node scripts/assemble-plugin.mjs && git add .claude-plugin src/data/engine.ts plugin"
   },
   "dependencies": {
     "@tayomi/mermaid2term": "^1.0.1",

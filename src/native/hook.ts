@@ -3,10 +3,10 @@
 // MessageDisplay hook's own rows.
 
 import { ZONE_MARK, ZONE_SPLIT, zoneToken } from "../data/marks.js";
-import { DIAGRAM_INFO, FENCE } from "../data/markup.js";
+import { DIAGRAM_INFO, FENCE, VIEWS_DIR } from "../data/markup.js";
 import type { DisplayHost } from "../host.js";
 import { engaged, transform } from "../pipeline.js";
-import { install } from "../platform/platform.js";
+import { install, join } from "../platform/platform.js";
 import { sandboxPlatform, type SandboxFs } from "../platform/sandbox.js";
 import { extendTags } from "../style.js";
 import { zoneOf, type Ui } from "./zone.js";
@@ -16,7 +16,8 @@ export type NativeHost = Pick<DisplayHost, "inject" | "strict">;
 
 /** What a host passes: its search path, its own views first, the tags its views spend, and its part in a zone. */
 export interface NativeConfig {
-  views: string[];
+  /** Left out, the project's own views, then the ones the mod's plugin ships. */
+  views?: string[];
   tags?: Record<string, string>;
   host?: NativeHost;
 }
@@ -51,7 +52,8 @@ interface Mod {
   };
   clock: { after(ms: number, fn: () => unknown): unknown };
   env: { set(name: "CC_VIEWS_MOD", value: string): Promise<unknown> };
-  session: { id(): Promise<string> };
+  session: { id(): Promise<string>; root(): Promise<string> };
+  plugin: { root: string };
 }
 interface Events {
   "ui.render": RenderEvent;
@@ -96,7 +98,7 @@ export function nativeViews(on: On, { views, tags, host }: NativeConfig): void {
   const seen = new Set<string>();
   const streaming = new Set<string>();
   let turning = false;
-  let ready: Promise<void> | undefined;
+  let ready: Promise<string[]> | undefined;
   // Per surface, the cells a reply's text holds: it follows the surface's text size, which no viewport carries.
   const measured = new Map<string, number>();
   // Whether the terminal draws pictures: no flag says so, so one mounted Image is swapped and the answer kept.
@@ -155,15 +157,19 @@ export function nativeViews(on: On, { views, tags, host }: NativeConfig): void {
         read: (file) => $.fs.read(file),
         bytes: async (file) => (await $.fs.read(file, { as: BYTES })).base64,
       };
-      ready ??= sandboxPlatform(fs, views).then(install);
-      await ready;
+      ready ??= (async () => {
+        const path = views ?? [await $.session.root(), $.plugin.root].map((root) => join(root, VIEWS_DIR));
+        install(await sandboxPlatform(fs, path));
+        return path;
+      })();
+      const viewsPath = await ready;
       const zones: { drawn: string; written?: string }[] = [];
       const columns = e.viewport?.columns ?? COLUMNS;
       const width = measured.get(e.surface) ?? Math.floor(terminal ? columns : columns * MONO_PER_CELL) - CHROME;
       const lay = (drawn: string, written?: string): string => zoneToken(zones.push({ drawn, written }) - 1);
       const elements = $.ui.resolve(e);
       const images = terminal && elements.Image !== undefined && pictures !== false;
-      const out = transform(source, part, final, undefined, { viewsPath: views, width, lay, picture: !terminal, images });
+      const out = transform(source, part, final, undefined, { viewsPath, width, lay, picture: !terminal, images });
       const mounted: { key: string; png: string }[] = [];
       const imageKey = (png: string): string => {
         const key = `${IMAGE_KEY}-${mounted.length}`;

@@ -8,7 +8,7 @@
     {
       "name": "cc-views",
       "source": "./plugin",
-      "description": "The skill that writes a .view template for this engine.",
+      "description": "Draws every view through a Claude Code mod, and carries the skill that writes a .view template for this engine.",
       "version": "3.0.0"
     }
   ]

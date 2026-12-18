@@ -1,0 +1,96 @@
+# columns.view: two to four columns, split by vertical bars. No border, no title, no rule.
+# Up to eight side by side while they fit; past that, the carrier folds each row, one
+# `Header: value` line per cell.
+#
+# The way in is a decorator over a plain markdown table, which is the whole point: where
+# this hook does not run, the reader still gets a real table.
+#
+#   [view:columns]: #
+#   | | |
+#   | --- | --- |
+#   | Status | all green |
+#
+# The header row is MANDATORY and its cells may be empty (`| | |`): markdown needs one,
+# this view never prints it. An empty label cell continues the row above, so a long entry
+# spans several rows under one label.
+#
+# ONE file draws every width, two to eight columns, and no conditional is involved:
+# a column NO row carries is dropped together with the separator written just before it
+# (the hollow rule, src/layout/columns.ts). So the two ends are the anchors, `label` first
+# and `content` last WHATEVER the arity, and `mid1` to `mid6` fill in between. The
+# header of the table decides, and every row below must hold that same count.
+#
+# The HEADER row spends the TONE SLOT, so ONE file dresses every kind and no second template
+# ever has to exist:
+#
+#   [view:columns]: #                 the default below, teal
+#   [view:columns, type:warning]: #   yellow, and the message still says what it IS
+#   [view:columns, tone:dim]: #       grey, a look with no semantics attached
+#
+# The ink is on the header and NOT on the label column, which is the whole difference with
+# lines.view, and it follows the direction the eye reads in: a bar runs down the page, so a
+# column is read DOWNWARDS from the word that names it, and that word is its header. Where
+# lines.view rules ACROSS, an element is read along its row and what names it is the label
+# at the head of that row. Same table, same two roles, and each view inks the axis it built.
+#
+# The tone is an INDEXED colour on purpose. Every base-sixteen name in this palette is
+# written `1;3x` (style.ts), and that weight is not decoration: it promotes the colour to
+# its bright slot. So "coloured but not bold" cannot be had by dropping the `1`, which would
+# change the hue, and is bought from the index side of the palette instead.
+#
+# A view only answers a kind if it SPENDS the slot, which is why the head line does. The
+# cost, pinned in the suite: a table wanting NO header (`| | |`) has nowhere to carry the
+# ink, so `type:` changes nothing at all there.
+#
+# The bar is the glyph the box draws its sides with, in the same dim grey, and it is the
+# only furniture here. Each separator is written as a CLOSED span, `{{dim}}  │  {{/}}`,
+# because a hollow column takes the whole run that FOLLOWS it and a closer left behind
+# would leak. Every separator here is the same, so which side that rule takes shows on
+# box.view alone.
+# cap="1/3" keeps a long label from pushing the content to the margin: past a third of the
+# width it FOLDS, one row per line, in step with the content beside it. It costs the row
+# height and never a character, an ellipsis being a piece of the data the reader cannot
+# get back. The content column is the LAST field, emitted verbatim, so it carries whatever
+# emphasis the message wrote.
+#
+# @head draws ONCE above the rows, from the table's own header line, and only when that
+# line says something: `| | |` is what markdown forces on a table wanting no header, so an
+# all-blank one draws nothing here and the list starts at the first row, exactly as before.
+# A header word longer than every value under it still widens its column, because the head
+# row joins the MEASUREMENT even when it is not iterated. Its ink is re-opened on EVERY cell
+# and that repetition is not idle: the bar's own closer is a full reset, so an ink opened
+# once at the head of the line dies on the first separator and every cell after it reads
+# plain. An opener is also what a hollow column can take away safely, having no closer
+# to leave orphaned behind it.
+#
+# A RULE between entries, because the bar alone runs unbroken: two folded entries beside
+# each other otherwise read as one block of four rows.
+#
+# It runs PAST the bars rather than through them, which is why the line is written out
+# instead of being a bare `@rule`. A field inside a rule names its COLUMN, so each cell is
+# drawn as a length of rule at that column's measured width, and `──│──` puts the bar back
+# at the very column `  │  ` holds above it, in the bar's own tone: one vertical, unbroken
+# and one colour from top to bottom, with the rule the lighter of the two. MIRROR the body
+# line, separator for separator.
+#
+# ${content} draws nothing there (the framer fills from the last crossing to the edge) and
+# is written anyway: a hollow column takes the run that FOLLOWS it, so the tail's presence
+# is what keeps the last separator standing when mid1 and mid2 are dropped.
+#
+# `@box bare` runs the body machinery with none of the chrome, which buys two things: the
+# engine FILLS the rule to the widest line, and the blank-run collapsing drops the one that
+# would trail the last entry, so a rule written under EVERY row comes out BETWEEN them. The
+# table then sizes to its content, and a short table gets a short rule.
+#
+# An empty label still continues the entry above, and no rule parts the two. That law is the
+# engine's, not this file's, so lines.view and box.view answer the same way.
+@tone teal
+@fields rows label mid1 mid2 mid3 mid4 mid5 mid6 content
+@box bare
+@each rows cap="1/3"
+@head {{b}}{{tone}}${label}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid1}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid2}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid3}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid4}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid5}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${mid6}{{/}}{{dim}}  │  {{/}}{{b}}{{tone}}${content}{{/}}
+@head @rule ${label}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid1}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid2}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid3}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid4}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid5}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid6}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${content}
+${label}{{dim}}  │  {{/}}${mid1}{{dim}}  │  {{/}}${mid2}{{dim}}  │  {{/}}${mid3}{{dim}}  │  {{/}}${mid4}{{dim}}  │  {{/}}${mid5}{{dim}}  │  {{/}}${mid6}{{dim}}  │  {{/}}${content}
+@rule ${label}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid1}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid2}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid3}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid4}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid5}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${mid6}{{box_rule}}──{{/}}{{dim}}│{{/}}{{box_rule}}──{{/}}${content}
+@end
+@endbox
