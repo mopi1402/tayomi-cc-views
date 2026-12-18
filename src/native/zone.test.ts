@@ -3,12 +3,15 @@
 // so a case reads the tree the surface would be handed.
 
 import { describe, it, expect } from "vitest";
-import { LINE_ASPECT, zoneOf, type Ui } from "./zone.js";
+import { LINE_ASPECT, TERMINAL_INKS, zoneOf, type Ui } from "./zone.js";
+
+/** A raw colour, the one spelling Claude Code paints as written. */
+const HEX_INK = /^#[0-9a-f]{6}$/;
 import { readSgr } from "../picture/ink.js";
 import { R, ansi256, renderTags, tagMark } from "../style.js";
 import { NL } from "../data/markup.js";
 import { CAP_LEFT, CAP_RIGHT, FRAME_BL, FRAME_BR, FRAME_H, FRAME_TL, FRAME_TR, FRAME_V, GUTTER_BAR } from "../data/glyphs.js";
-import { ESC, EXT_BG, FG_BRIGHT_FIRST, FG_FIRST, INDEX_SEL, PARAM } from "../data/sgr.js";
+import { BRIGHT_TO_SLOT, ESC, EXT_BG, FG_BRIGHT_FIRST, FG_FIRST, INDEX_SEL, PARAM } from "../data/sgr.js";
 import { COLUMN_MARK, figureOf } from "../data/marks.js";
 import { IMAGE_URI } from "../template/load.js";
 import { PIXELS_PER_ROW, SVG_SOURCE_MAX } from "../picture/picture.js";
@@ -308,11 +311,10 @@ describe("a terminal's zone", () => {
     expect(linesOf(el).slice(0, framed.length).join(NL)).toContain(`${FRAME_V} body ${FRAME_V}`);
   });
 
-  it("keeps every ink as the engine chose it, a theme slot by its name, so the terminal's own theme paints it", () => {
+  it("keeps every ink as the engine chose it, a theme slot in the terminal palette's own value", () => {
     const WHITE = 7;
     const brightWhite = `${ESC}[${FG_BRIGHT_FIRST + WHITE}m`;
-    /** What a terminal reads as its theme's bright white. */
-    const WHITE_BRIGHT = "whiteBright";
+    const WHITE_BRIGHT = TERMINAL_INKS[WHITE + BRIGHT_TO_SLOT];
     const RULE_GREY = 238;
     const el = zoneOf(`${brightWhite}title${R} ${painted(RULE_GREY, rule(SPAN))}`, terminal) as El;
     const inks = all(el).filter((e) => e.props.color !== undefined).map((e) => e.props.color);
@@ -338,10 +340,11 @@ describe("a terminal's zone", () => {
     });
   });
 
-  it("names a chip's ground by its theme slot too", () => {
-    /** The chip a lit badge wears, black on the theme's yellow. */
+  it("paints a chip's ink and ground in the terminal palette's own values, never by a name Claude Code repaints", () => {
+    /** The chip a lit badge wears, black on yellow. */
     const chip = `${ESC}[30;43m`;
-    const [BLACK, YELLOW] = ["black", "yellow"];
+    const [BLACK, YELLOW] = [TERMINAL_INKS[0], TERMINAL_INKS[3]];
+    expect(YELLOW).toMatch(HEX_INK);
     const [run] = all(zoneOf(`${chip}QUESTION${R}`, terminal) as El).filter((e) => e.props.backgroundColor !== undefined);
     expect([run.props.color, run.props.backgroundColor]).toEqual([BLACK, YELLOW]);
   });

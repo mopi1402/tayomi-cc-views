@@ -28,14 +28,15 @@ export interface Ui {
   glyphs?: boolean;
 }
 
-/** The sixteen theme slots by the names a terminal paints in its own theme's colours. */
-const SLOT_NAMES = [
-  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-  "blackBright", "redBright", "greenBright", "yellowBright", "blueBright", "magentaBright", "cyanBright", "whiteBright",
+// Claude Code paints a name in a colour of its own and admits no spelling for the terminal's slot (measured 2026-12-18),
+// so the sixteen slots are spelled out: Ghostty's default palette.
+export const TERMINAL_INKS = [
+  "#1d1f21", "#cc6666", "#b5bd68", "#f0c674", "#81a2be", "#b294bb", "#8abeb7", "#c5c8c6",
+  "#666666", "#d54e53", "#b9ca4a", "#e7c547", "#7aa6da", "#c397d8", "#70c0b1", "#eaeaea",
 ];
-/** A terminal's ink: a theme slot by its name, any other as the render wrote it. */
+/** A terminal's ink: a theme slot in that palette, any other as the render wrote it. */
 const termInk = (slot: number | undefined, ink: string | undefined): string | undefined =>
-  slot === undefined ? ink : SLOT_NAMES[slot];
+  slot === undefined ? ink : TERMINAL_INKS[slot];
 
 /** A cell of a row, or the figure opening at its column, which prints nothing and stands for the image. */
 type Spot = Cell & { figure?: Figure };

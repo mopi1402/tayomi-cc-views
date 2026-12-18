@@ -9,6 +9,7 @@
 - Under the mod, a view closing a reply is drawn once the model has written it, without waiting on the Stop hooks
 - Under the mod, a host injects scope and names its strict view as it does for the hook: `host: { inject, strict }`
 - Under the mod, a view with a `.png` beside it is that picture in a terminal that draws pictures, and its rows in any other
+- Under the mod in a terminal, the sixteen base colours are Ghostty's default palette, where Claude Code paints a name in a colour of its own
 - Under the mod in Claude Desktop, every prose between two views shows, where only the first did
 - Under the mod in Claude Desktop, a `split` or an `aside` lays its two columns side by side, each drawn as it is alone
 - Under the mod in Claude Desktop, a diagram the engine draws is one image, and the first one of a reply stays Desktop's own
