@@ -222,6 +222,8 @@ A Claude Code that runs mods draws the views through one, in the terminal and in
 - In Desktop, a `split` or an `aside` lays its two columns side by side.
 - In Desktop, the first diagram of a reply is the one Desktop draws itself; any other, and one inside a `split` or an `aside`, is an image that follows the light or dark theme.
 
+<img src="docs/images/desktop-mod-split.png" alt="Claude Desktop in its light theme: a split drawn by the mod, a flowchart on the left, a heading and four bullets in the column beside it, and a framed TL;DR below" width="689"/>
+
 The mod ships built in `dist/mod/`: lay its three files beside your plugin's hooks module, and register it with your views:
 
 ```ts
@@ -244,6 +246,11 @@ Same hook, same views, nothing to configure. Desktop shows no terminal colour, s
 - A banner is one rounded block, its colour behind every line.
 - A `mermaid` view leaves the fence as written, which Desktop draws itself; a `split` or `aside` holding one stacks its sides.
 - A view with a `.png` of the same name beside it is drawn as that image.
+- In the light theme, the image lies on a dark ground, where its colours read.
+
+<img src="docs/images/desktop-box.svg" alt="The image Claude Desktop is handed for a box: a framed release note, its version set into the top rule, with FIX, FEAT and DOC entries" width="689"/>
+
+That picture is the engine's own output, the file Desktop is handed.
 
 While a reply streams, Desktop shows its plain markdown, decorator line hidden; the images take its place when the reply ends.
 

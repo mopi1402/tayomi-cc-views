@@ -482,6 +482,8 @@ export function figureSvg({ cols, rows, uri }: Figure): string {
 }
 /** A page on the light side, which an image asks itself: it follows the page it is shown on (Chromium, tried 2026-12-18). */
 export const ON_LIGHT = "@media(prefers-color-scheme:light)";
+/** A light page shows the dark ground under a drawing whose inks are set for it. */
+const GROUNDED = `${ON_LIGHT}{:root{background:${GROUND}}}`;
 /** A cell laid as text stands twice as tall as it is wide: a figure's rows keep that share of the cells they cover. */
 const CELL_SPACE: Spacing = { lh: 2 * ADVANCE, blank: UNSPREAD };
 
@@ -499,13 +501,13 @@ export function drawingRows(drawn: string[], onLight?: string[]): string[] {
   const sided = (side: string[], i: number, ink: string): string =>
     bandOf(i, width, height, { font: FONT, lines: linesOf(side.join(NL)), kinds, space: CELL_SPACE }, () => "", ink);
   const svgOf = (bands: string[], lit: string): string =>
-    `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}"><style>${CSS}.${C.band}0{display:inline}${ON_LIGHT}{${lit}}</style>${bands.join("")}</svg>`;
+    `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}"><style>${CSS}.${C.band}0{display:inline}${lit}</style>${bands.join("")}</svg>`;
   const figured = (svg: string): Figure => ({ cols, rows: drawn.length, uri: PICTURE_URI + base64(svg) });
   const dark = sided(drawn, 0, INK);
   // The same drawing painted for a light page takes the dark one's place there; too heavy to hold both, the dark one
   // lies on the ground its inks are set for.
-  const both = onLight?.length === drawn.length && figured(svgOf([dark, sided(onLight, 1, LIGHT_INK)], `.${C.band}0{display:none}.${C.band}1{display:inline}`));
-  const held = both && figureSvg(both).length <= SVG_SOURCE_MAX ? both : figured(svgOf([dark], `:root{background:${GROUND}}`));
+  const both = onLight?.length === drawn.length && figured(svgOf([dark, sided(onLight, 1, LIGHT_INK)], `${ON_LIGHT}{.${C.band}0{display:none}.${C.band}1{display:inline}}`));
+  const held = both && figureSvg(both).length <= SVG_SOURCE_MAX ? both : figured(svgOf([dark], GROUNDED));
   const blank = " ".repeat(cols);
   const figure = figureOf(held);
   return drawn.map((_, r) => (r === 0 ? figure + blank : blank));
@@ -534,7 +536,7 @@ export function picture(draw: (columns: number) => string, alt: string): string 
   const svgOf = (width: number, height: number, bands: string[], lit: string[]): string => {
     const sources = [...images].map(([uri, cls]) => `.${C.rows}>.${cls}{background-image:url(${escapeXml(uri)})}`);
     return (
-      `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}"><style>${CSS}${sources.join("")}${lit.join("")}</style>` +
+      `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}"><style>${CSS}${sources.join("")}${lit.join("")}${GROUNDED}</style>` +
       `${bands.join("")}</svg>`
     );
   };

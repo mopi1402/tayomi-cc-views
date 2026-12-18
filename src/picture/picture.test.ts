@@ -524,4 +524,10 @@ describe("picture ink", () => {
   it("leaves no escape in the image", () => {
     expect(drawn(`${ansi256(CUBE_79)}ok${R}`)).not.toContain(ESC);
   });
+
+  it("lies on the ground its inks are set for where the page is light, the bands differing or not", () => {
+    const grounded = `${ON_LIGHT}{:root{background:${GROUND}}}`;
+    expect(drawn("ok")).toContain(grounded);
+    expect(still("ok")).toContain(grounded);
+  });
 });

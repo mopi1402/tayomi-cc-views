@@ -19,6 +19,7 @@
 - In the session a mod draws, the MessageDisplay hook leaves the reply alone; without mods it draws as before
 - Without the mod, Claude Desktop draws every view as an image fitted to the chat column, the prose around it left as markdown
 - In that image, a view lays itself out again for the column's width, and a narrow window scales it down
+- That image lies on a dark ground where Desktop's theme is light, instead of printing pale on white
 - In that image, a banner is one rounded block, a `mermaid` view stays the fence Desktop draws itself, and a view with a `.png` beside it is that image
 - A decorator is written `[view:box]: #`, a line markdown prints as nothing: where nothing draws, Claude Desktop while a reply streams included, the reader sees the payload and no stray line
 - `@{view:box}` is still read, and taught nowhere
