@@ -40,7 +40,7 @@ A failing view prints its own text in place. The rest still renders. Never a bla
 
 Every picture below is the real engine's output, turned into an SVG by
 [@tayomi/term2svg](https://github.com/mopi1402/term2svg). Nothing is a screenshot. The left
-column is the name you write, as `@{view:box}`, over ordinary markdown.
+column is the name you write, as `[view:box]: #`, over ordinary markdown.
 
 | View | Render |
 | --- | --- |
@@ -134,7 +134,7 @@ Four kinds mermaid knows are NOT drawn: `requirementDiagram`, `sankey`, `radar` 
 3. **Copy/paste this prompt:**
 
    ```
-   Answer me "@{view:welcome}", nothing else.
+   Answer me "[view:welcome]: #", nothing else.
    ```
 
    A coloured, titled box closes the setup. Press `Ctrl+O` (`Cmd+O` on macOS) to see the raw transcript: the model wrote one plain line. Ask for it again after any Claude Code update, and it says whether the hook is still alive.
@@ -201,16 +201,51 @@ Six ready-made views ship for it, and your agent needs to be told they exist. (`
 
 Using the package alone, with a hook of your own, there is no `SessionStart` to carry it. Paste [`agent/steering.md`](agent/steering.md) into your system prompt or `CLAUDE.md` then: it is that same text, kept honest by a gate that reads every view name in it back against what this package actually ships.
 
-On screen the decorator line disappears, and the same markdown has two readings: the name you write is what picks one. The marker, `@text`, `type:`, `tone:` and the typed forms are specified in [the language reference](docs/architecture/view-language.md).
+On screen the decorator line disappears, and the same markdown has two readings: the name you write is what picks one. The line is a markdown link definition, which markdown prints as nothing, so where the hook is absent the reader sees the payload alone. The 2.x spelling, `@{view:box}`, is still read. The marker, `@text`, `type:`, `tone:` and the typed forms are specified in [the language reference](docs/architecture/view-language.md).
 
 What each degrades to, where the hook is absent:
 
 | Payload | Re-rendered as markdown | Read raw in a transcript |
 | --- | --- | --- |
 | Fenced `view:` block | a code wall | a code wall |
-| Table under a decorator | a native table, one stray line above it | a table, one stray line above it |
+| Table under a decorator | a native table | a table, the decorator line above it |
 | Alert quote under a decorator | a native alert box for `NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`; an ordinary quote otherwise | a quote whose first line names its kind |
-| Decorator with no payload (`hr`) | nothing: the bare line shows | the bare line shows |
+| Decorator with no payload (`hr`) | nothing at all | the bare line shows |
+
+## As a Claude Code mod
+
+A Claude Code that runs mods draws the views through one, in the terminal and in Claude Desktop alike, with each surface's own elements. What that adds over the hook:
+
+- A view is drawn again at the new width when the window is resized.
+- A resumed session shows its views again, not their data.
+- Desktop draws a view at the conversation's width and its text size.
+- In Desktop, a `split` or an `aside` lays its two columns side by side.
+- In Desktop, the first diagram of a reply is the one Desktop draws itself; any other, and one inside a `split` or an `aside`, is an image that follows the light or dark theme.
+
+The mod ships built in `dist/mod/`: lay its three files beside your plugin's hooks module, and register it with your views:
+
+```ts
+// hooks/register.tsx, beside cc-views.mjs, cc-views-mermaid.mjs and cc-views-measure.js
+import type { Register } from "claude-code";
+import { nativeViews } from "./cc-views.mjs";
+
+export const register: Register = (on) => nativeViews(on, { views: ["/path/to/my-plugin/views"] });
+```
+
+A host with a part in its zones passes it as `host`, the `inject` and `strict` its MessageDisplay hook passes: `nativeViews(on, { views, host: { inject, strict } })`. Both run inside the mod, where no Node module is reachable.
+
+Keep the MessageDisplay hook beside it: in the session the mod draws, the hook leaves the reply alone, and a Claude Code without mods keeps drawing through the hook.
+
+## In Claude Desktop without the mod
+
+Same hook, same views, nothing to configure. Desktop shows no terminal colour, so there each view is drawn as an image fitted to the chat column, and the prose around it stays ordinary markdown.
+
+- A view lays itself out again for the column's width, and a narrow window scales it down.
+- A banner is one rounded block, its colour behind every line.
+- A `mermaid` view leaves the fence as written, which Desktop draws itself; a `split` or `aside` holding one stacks its sides.
+- A view with a `.png` of the same name beside it is drawn as that image.
+
+While a reply streams, Desktop shows its plain markdown, decorator line hidden; the images take its place when the reply ends.
 
 ## Configuration
 

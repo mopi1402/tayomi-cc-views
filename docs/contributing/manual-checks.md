@@ -28,7 +28,7 @@ cd sandbox && npm install ./tayomi-cc-views-*.tgz
 
 Then open Claude Code IN THAT FOLDER (the hook is wired in its `.claude/settings.json`) and ask the agent:
 
-> Answer me "@{view:eyetest, tone:gold}", nothing else.
+> Answer me "[view:eyetest, tone:gold]: #", nothing else.
 
 Read the screen, and the box tells you the verdict itself:
 
@@ -57,10 +57,10 @@ This eye test is what caught that bug on 2026-07-31, on the wiring the root READ
 `views/` holds the eye tests that need a template:
 
 - `eyetest.view`: the self-identifying box above, static, no data to improvise.
-- `table.view` and `alert.view`: the tone slot spent for real, one file per view covering every kind (`@{view:table}`, `@{view:table, type:warning}`, `@{view:table tone:gold}`, and `type:` on a `view:alert` block driving its border and its badge).
+- `table.view` and `alert.view`: the tone slot spent for real, one file per view covering every kind (`[view:table]: #`, `[view:table, type:warning]: #`, `[view:table tone:gold]: #`, and `type:` on a `view:alert` block driving its border and its badge).
 - `checks.view`, `findings.view`, `plan.view`, `commit.view`, `compare.view`: prototypes of a standard library, each file's header comment says what it is for and (for `compare`) the exact block that summons it. To eye-test one, ask the agent to report something real through it, e.g. "run pnpm test and report through a `view:checks` block". `compare` rides the DECORATOR (a plain markdown table), the other four ride fenced blocks.
 
-A second, complementary ask is `@{view:welcome}`: that view ships INSIDE the tarball, so it proves the packaged `views/` resolve from an installed copy. Read its verdict knowing a plugin may carry a `welcome.view` of its own.
+A second, complementary ask is `[view:welcome]: #`: that view ships INSIDE the tarball, so it proves the packaged `views/` resolve from an installed copy. Read its verdict knowing a plugin may carry a `welcome.view` of its own.
 
 Everything else there is disposable: `node_modules/`, the `.tgz`, any lockfile, any `*.ansi` dump.
 
@@ -121,7 +121,7 @@ One line, and the whole chain answers at once: the prerelease reached the regist
 
 Ask the BINARY rather than grepping a manifest beside it: the number it prints comes from the code that draws (`src/data/engine.ts`), so it answers for the engine that would run and not for a file lying next to it. `cc-views --version` does the same for an ordinary install.
 
-On screen, `@{view:welcome}` carries that same number in its badge, read off `${#engine}`. This is the one measurement that survives two engines racing for the same message: any number typed INTO a view names the view's file, never the copy that drew it, and a view resolves through directories the engine does not own.
+On screen, `[view:welcome]: #` carries that same number in its badge, read off `${#engine}`. This is the one measurement that survives two engines racing for the same message: any number typed INTO a view names the view's file, never the copy that drew it, and a view resolves through directories the engine does not own.
 
 Nothing here proves the RESTART, and no check should: a session already running keeps the engine it loaded, you are the one who restarts it, and restarting again costs three seconds against two commands. When in doubt, restart rather than measure.
 
@@ -162,6 +162,21 @@ claude plugin marketplace update tayomi-cc-views
 claude plugin update cc-views@tayomi-cc-views
 # restart Claude Code
 ```
+
+## Target 4: the mod
+
+The mod draws inside Claude Code, so no suite sees it on a surface. Lay the built files in a mod folder of your own: a `.claude-plugin/plugin.json` naming it, a `hooks/hooks.json` holding `{ "modules": ["./register.tsx"] }`, and the `register.tsx` the README shows.
+
+```bash
+# from the repo root: the build writes dist/mod/, the three files the mod imports
+pnpm build
+cp dist/mod/* <mod>/hooks/
+claude plugin validate <mod>
+claude --plugin-dir <mod>                 # the terminal
+CLAUDE_CODE_PLUGIN_DIRS=<mod> <launch Claude Desktop>   # Desktop, relaunched
+```
+
+**The verdict is a resize.** The hook and the mod draw the same frame, so a frame proves nothing. Narrow the window after a view is drawn: the mod draws it again at the new width, the hook's rows break. `claude plugin validate` refuses a file past 1 MiB and a minified engine, which `scripts/build-mod.mjs` exists to avoid.
 
 ## A composed layout
 

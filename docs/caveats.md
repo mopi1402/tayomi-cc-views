@@ -10,11 +10,17 @@ The engine never guesses a zone from its shape. A fence names both ends; a decor
 
 > **Boundary:** deliberate. A delta already shown cannot be retracted, and widening what engages would cost more than eight characters.
 
+### In Claude Desktop without the mod, a view appears when the reply ends
+
+While a reply streams, Desktop shows the message as the model writes it: the decorator line is hidden, so the payload reads as plain markdown. The drawn message replaces it once the reply is over, Stop hooks included (measured 2026-11-03).
+
+> **Boundary:** Claude Desktop. The hook draws the message as soon as it is complete; Desktop puts the result on screen only at the end of the turn, and the streamed text never passes through a hook.
+
 ### Code can be mistaken for a view
 
-One shape, and it is narrow: a tight `@{view:x}` alone on its line, while a template of that name resolves *and* spends no substitution at all. A fenced code block shields its contents, so a quoted example is text (["The carriers"](architecture/view-language.md)); an indented four-space block does not.
+One shape, and it is narrow: a tight `[view:x]: #` alone on its line, while a template of that name resolves *and* spends no substitution at all. A fenced code block shields its contents, so a quoted example is text (["The carriers"](architecture/view-language.md)); an indented four-space block does not.
 
-> **Boundary:** deliberate. The token demands the exact prefix `@{view:` alone on a line, which is what keeps the surface this narrow (catalogue below). Fail-open bounds the rest to a mis-rendered zone, never lost text.
+> **Boundary:** deliberate. The token is a whole line, `[view:` to `]: #` and nothing else, which is what keeps the surface this narrow (catalogue below). Fail-open bounds the rest to a mis-rendered zone, never lost text.
 
 ### A long line outside a container is broken by the terminal
 
@@ -26,7 +32,7 @@ Wrapping belongs to a CONTAINER, so a template drawing a bare body line is emitt
 
 Width is measured at print time and nothing reflows afterwards. Claude Code's own output behaves the same way.
 
-> **Boundary:** Claude Code, twice over: no resize event reaches a hook, and no channel rewrites lines already printed. The day the payload carries the terminal size, it becomes one more width source with zero API change.
+> **Boundary:** Claude Code, twice over: no resize event reaches a hook, and no channel rewrites lines already printed. Under the mod a view is drawn again at the new width (measured 2026-11-08).
 
 ### Leave and come back: you see the data, not the views
 
@@ -34,7 +40,19 @@ Nothing fires when a transcript is displayed again, and nothing restores the dre
 
 **Carry anything that must stay readable after the session with the decorator.**
 
-> **Boundary:** Claude Code has no re-display hook, and half of this is the feature: a plain transcript costs zero presentation tokens and any tool can read it.
+> **Boundary:** Claude Code has no re-display hook, and half of this is the feature: a plain transcript costs zero presentation tokens and any tool can read it. Under the mod a resumed session shows its views again, the transcript unchanged (measured 2026-11-08).
+
+### Under the mod, the top of a long reply can stay raw in the terminal
+
+On the terminal's main screen, a reply taller than the window scrolls its first lines out of view before the mod has drawn them. They stay as the model wrote them: the decorator line, then plain markdown. Press `Ctrl+O` twice: Claude Code prints the transcript again and every view is drawn, at the current width.
+
+> **Boundary:** Claude Code. While a reply streams the terminal prints its own preview, and lines that left the window are never repainted (measured 2026-12-18).
+
+### Under the mod, a view's picture can be an empty space
+
+A view with a `.png` beside it is that picture in a terminal that draws pictures. Inside a terminal multiplexer that drops them, the space is kept and nothing fills it. Update the multiplexer: herdr 0.7.3 left the space empty, herdr 0.9.5 shows the picture.
+
+> **Boundary:** Claude Code and the multiplexer. Claude Code reports the picture as drawn, so nothing tells the mod to fall back to rows (measured 2026-12-18).
 
 ### Two engines can draw the same message
 
@@ -72,16 +90,19 @@ What a suppression cannot survive is a PEER LATER IN THE ORDER (see above: the l
 | A colour the HOST opened is not resumed after an engine span | A code span, chip or bold span sitting inside a sequence the engine did not write; the reset still happens there | Deliberate: the engine tracks its own marks, never arbitrary sequences on the line |
 | A backtick or a star a drawn line shows is a lookalike (U+02CB, U+2217), never the character itself | Only what survives resolution as TEXT: a tick a span holds, an orphan, a star the bold pass did not spend. Resolved delimiters were never text at all, and the BODY a block falls through to keeps its own | Claude Code re-reads the drawn message as markdown: a literal pair is a delimiter there, eaten off the very rows the layout had squared, and stars pair ACROSS LINES, slanting whole stretches of a table (both measured 2026-08-11). The engine draws what markdown cannot eat |
 
-## Reference: the `@` collision catalogue
+## Reference: the collision catalogue
 
-The decorator token requires the exact prefix `@{view:`, alone on its line.
+The decorator token is a whole line: `[view:`, a name and its attributes, then `]: #`. The 2.x spelling, `@{view:` to `}`, is still read under the same rule.
 
 | Syntax | Why it cannot match |
 | --- | --- |
-| `@app.route`, `@Component({...})`, `@Override`, `@ivar` (Python, TS, Java, C#, Ruby) | Never reach the prefix |
-| `@media`, `@mixin`, `@use` (CSS/SCSS at-rules, nested or not) | Same |
-| `@{Name='x'}` (PowerShell), `@{$ref}` (Perl) | The reason the prefix is not shorter; guarded and tested |
-| `@{view}` (LESS interpolation) | One character away, rejected by the mandatory colon |
-| `@{view: x}` (idiomatic Objective-C) | The space fails the name pattern; only the tight form parses |
+| `[view:docs](https://...)`, an inline link | Never ends on `]: #` |
+| `[view:docs]: https://...`, a link definition pointing somewhere | Its destination is not `#` |
+| `[^1]: a footnote`, `[x]: #` | Never reach the prefix |
+| `@app.route`, `@Component({...})`, `@media`, `@use` (Python, TS, CSS at-rules) | Never reach either prefix |
+| `@{Name='x'}` (PowerShell), `@{$ref}` (Perl) | The reason the 2.x prefix is not shorter; guarded and tested |
+| `@{view}` (LESS interpolation) | Rejected by the mandatory colon |
+
+A space after the colon does not break the token: `@{view: x}`, an Objective-C dictionary alone on its line, reads as the view `x`, and draws only where a template of that name resolves.
 
 Parsing the token is not engaging: the line must be alone, the template must resolve, and the payload must be a shape a parser claims. Any one of those failing leaves the zone exactly as written.

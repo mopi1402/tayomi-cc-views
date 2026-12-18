@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.0.0
+
+- A Claude Code mod draws every view, in the terminal and in Claude Desktop, with the surface's own elements: `nativeViews` from `@tayomi/cc-views/mod`
+- Under the mod, a view is drawn again at the new width when the window is resized
+- Under the mod, a resumed session shows its views again instead of their data
+- Under the mod, Desktop draws a view at the conversation's width and text size, and a terminal diagram is drawn by the mod itself
+- Under the mod, a view closing a reply is drawn once the model has written it, without waiting on the Stop hooks
+- Under the mod, a host injects scope and names its strict view as it does for the hook: `host: { inject, strict }`
+- Under the mod, a view with a `.png` beside it is that picture in a terminal that draws pictures, and its rows in any other
+- Under the mod in Claude Desktop, every prose between two views shows, where only the first did
+- Under the mod in Claude Desktop, a `split` or an `aside` lays its two columns side by side, each drawn as it is alone
+- Under the mod in Claude Desktop, a diagram the engine draws is one image, and the first one of a reply stays Desktop's own
+- Under the mod in Claude Desktop, a diagram drawn as an image follows the light or dark theme
+- Under the mod in Claude Desktop, an `aside` keeps its column of text down to 20 cells, where a terminal asks 40
+- A strict view's failed line is drawn as an image where the client shows no ANSI
+- The mod ships built in `dist/mod/`, three files a plugin lays beside its hooks module (`@tayomi/cc-views/mod/bundle/*`)
+- In the session a mod draws, the MessageDisplay hook leaves the reply alone; without mods it draws as before
+- Without the mod, Claude Desktop draws every view as an image fitted to the chat column, the prose around it left as markdown
+- In that image, a view lays itself out again for the column's width, and a narrow window scales it down
+- In that image, a banner is one rounded block, a `mermaid` view stays the fence Desktop draws itself, and a view with a `.png` beside it is that image
+- A decorator is written `[view:box]: #`, a line markdown prints as nothing: where nothing draws, Claude Desktop while a reply streams included, the reader sees the payload and no stray line
+- `@{view:box}` is still read, and taught nowhere
+
 ## 2.9.0
 
 - A drawing leaves for Claude Code only as plain text: the engine reads it with the markdown parser Claude Code bundles (marked 15.0.12) and makes every construct that parser would restyle inert, a one-column lookalike for its markup, so `_a_`, `~a~`, `<b>`, `[x](url)`, `\|`, or a line opening on `#`, `>` or `+` no longer shear a frame
