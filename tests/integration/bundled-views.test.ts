@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "../../src/pipeline.js";
-import { renderDiagram } from "../../src/diagram.js";
+import { renderDiagram } from "../../src/diagram/node.js";
 import { ANSI_RE, RESET_MARK, renderTags, tagMark } from "../../src/style.js";
 import { printedWidth } from "../../src/layout/measure.js";
 import { BLOCK_HINT, FENCE, VIEW_EXT } from "../../src/data/markup.js";

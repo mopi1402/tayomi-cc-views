@@ -46,13 +46,8 @@ import {
   VIEW_EXT,
 } from "./data/markup.js";
 import { TAG_SUFFIXES, builtinTagNames, tagNames } from "./style.js";
-import {
-  bundledViewsDir,
-  defaultViewsPath,
-  listViews,
-  loadTemplate,
-  viewFile,
-} from "./template/load.js";
+import { listViews, loadTemplate, viewFile } from "./template/load.js";
+import { bundledViewsDir, defaultViewsPath } from "./platform/view-dirs.js";
 
 /** What a word IS, told from what the tables above answer for it rather than from a fifth list to keep in step. */
 const OPENER = "opener";

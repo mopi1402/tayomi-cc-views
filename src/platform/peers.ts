@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { ENGINE_VERSION } from "../data/engine.js";
 import { ENGINES_DIR, ENGINES_DIR_ENV, NO_YIELD_ENV, SCRATCH_DIR, SESSIONS_DIR } from "../data/markup.js";
 import { writeAtomic } from "./atomic.js";
+import { setComposeRole, setDeferred, type ComposeRole } from "./fleet.js";
 
 /**
  * The COMPOSITION protocol this engine speaks: pieces published per zone, one elected assembler answering alone
@@ -405,27 +406,6 @@ export function electedLosses(list: Peer[], self: Peer = SELF, cwd?: string): Se
   return out;
 }
 
-// The views this flush LOST, installed once by the hook edge and read per zone by the carriers. Module state rather
-// than an argument threaded through the pipeline: a flush is one synchronous pass in a process of its own.
-let DEFERRED: ReadonlySet<string> = new Set();
-
-/** Install what this flush defers. Empty is the answer for every failure, and empty means DRAW. */
-export function setDeferred(names: ReadonlySet<string>): void {
-  DEFERRED = names;
-}
-
-/** Whether another engine on this machine WON this view's election, so this one leaves the zone for it. */
-export function defersView(name: string): boolean {
-  return DEFERRED.has(name);
-}
-
-/**
- * This flush's part in the COMPOSITION. `off` answers alone, exactly as before the protocol existed. `speaker` renders
- * the zones it wins, publishes each as a piece, and answers NOTHING. `assembler` splices the speakers' pieces into its
- * own render and is the ONE defined answer of the flush, which is what makes the dispatcher's order irrelevant.
- */
-export type ComposeRole = "off" | "speaker" | "assembler";
-
 /**
  * The role this electorate hands `self`, computed the SAME by every engine reading the same register. Off unless every
  * peer speaks the protocol: one engine answering alone in a fleet that composes would speak OVER the assembler, so a
@@ -441,19 +421,6 @@ export function composedRole(list: Peer[], self: Peer = SELF, cwd?: string): Com
     if (rank(peer, voice, cwd) < 0) voice = peer;
   }
   return voice === self ? "assembler" : "speaker";
-}
-
-// The role of THIS flush, installed beside DEFERRED by the same election and for the same reason: one synchronous pass.
-let ROLE: ComposeRole = "off";
-
-/** Install this flush's part in the composition. `off` is the answer for every failure: the behaviour that already ran. */
-export function setComposeRole(role: ComposeRole): void {
-  ROLE = role;
-}
-
-/** This flush's part in the composition, as the election cast it. */
-export function composeRole(): ComposeRole {
-  return ROLE;
 }
 
 /** The peers of a fleet that do NOT speak the composition protocol: the claims that send everyone back to solo answers. */

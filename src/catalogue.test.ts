@@ -45,7 +45,8 @@ import {
 import { transform } from "./pipeline.js";
 import { TEXT_TABLE } from "./scope.js";
 import { ANSI_RE, extendTags } from "./style.js";
-import { bundledViewsDir, listViews, viewFile } from "./template/load.js";
+import { listViews, viewFile } from "./template/load.js";
+import { bundledViewsDir } from "./platform/view-dirs.js";
 import { parseData } from "./template/view-data.js";
 
 const ESC = "\x1b";

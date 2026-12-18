@@ -7,23 +7,25 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { setComposeRole } from "./peers.js";
 import {
-  COMPOSE_STALE_MS,
+  setComposeRole,
   DECORATED_ZONE,
   FENCED_ZONE,
+  pieceFor,
+  publishPiece,
+  publishRaw,
+  zoneKey,
+  type Piece,
+} from "./fleet.js";
+import {
+  COMPOSE_STALE_MS,
   composeMessageDir,
   dropComposition,
   gatherPieces,
-  pieceFor,
   piecePath,
-  publishPiece,
-  publishRaw,
   rawVerdictPath,
   setComposition,
   sweepCompose,
-  zoneKey,
-  type Piece,
 } from "./compose.js";
 
 const MSG = "msg-1";

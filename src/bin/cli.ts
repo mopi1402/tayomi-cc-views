@@ -13,6 +13,10 @@ import { liveCatalogue } from "../catalogue.js";
 import { check, checkAll, failed, report, takes } from "../check.js";
 import { VERSION_FLAG, engineBadge } from "../data/engine.js";
 import { VIEWS } from "../data/markup.js";
+import { install } from "../platform/platform.js";
+import { nodePlatform } from "../platform/node.js";
+
+install(nodePlatform);
 
 const BIN = `cc-${VIEWS}`;
 const DICT = "dict";

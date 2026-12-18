@@ -9,7 +9,7 @@ import { describe, it, expect } from "vitest";
 import { RESET_MARK, tagMark } from "../style.js";
 import { RULE_MARK } from "./marks.js";
 import { BOX_CHROME, collapseBlanks, flowBody, frameBox } from "./box.js";
-import { HANG_MARK } from "./marks.js";
+import { HANG_MARK, TAIL_MARK } from "./marks.js";
 import { printedWidth } from "./measure.js";
 
 const DASH = "─";
@@ -326,5 +326,35 @@ describe("a bare container", () => {
     // are two columns of content, in this container exactly as in the framed one.
     expect(flowBody([], LIMIT)).toEqual([]);
     expect(flowBody(["", ""], LIMIT)).toEqual([]);
+  });
+});
+
+describe("a container told to span its width", () => {
+  const SPAN = true;
+
+  it("frames the whole width however short its content", () => {
+    const rows = frameBox("title", "", ["short"], [], NO_TONE, LIMIT, SPAN);
+    expect(oneWidth(rows)).toBe(LIMIT);
+  });
+
+  it("frames to its content when nobody asks it to fill", () => {
+    expect(oneWidth(frameBox("title", "", ["short"], [], NO_TONE, LIMIT))).toBeLessThan(LIMIT);
+  });
+
+  it("runs a bare container's rules to the full width, its text left as written", () => {
+    const rows = flowBody(["short", RULE_MARK, "next"], LIMIT, SPAN);
+    expect(printedWidth(rows[1])).toBe(LIMIT);
+    expect(rows[0]).toBe("short");
+  });
+
+  it("pushes a band's closing furniture to the full width, its fill running up to it", () => {
+    const CAP = ")";
+    const [row] = flowBody([`(band${TAIL_MARK}${CAP}`], LIMIT, SPAN);
+    expect(printedWidth(row)).toBe(LIMIT);
+    expect(row.endsWith(`${TAIL_MARK}${CAP}`)).toBe(true);
+  });
+
+  it("leaves a band its own width when nobody asks it to span", () => {
+    expect(printedWidth(flowBody([`(band${TAIL_MARK})`], LIMIT)[0])).toBeLessThan(LIMIT);
   });
 });

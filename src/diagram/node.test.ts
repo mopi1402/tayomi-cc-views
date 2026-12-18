@@ -8,22 +8,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONSOLE_WIDTH } from "@tayomi/mermaid2term";
-import {
-  DARK_BACKGROUND,
-  diagramCachePath,
-  LIGHT_BACKGROUND,
-  measureDiagram,
-  UNASKED_BORDERS,
-  UNASKED_THEME,
-  renderDiagram,
-  requestedPaint,
-  TALL,
-  WIDE,
-} from "./diagram.js";
-import { ENGINE_VERSION } from "./data/engine.js";
-import { MERMAID_BORDERS_ENV, MERMAID_THEME_ENV, THEME_ENV } from "./data/markup.js";
-import { printedText, printedWidth } from "./layout/measure.js";
-import { ANSI_RE } from "./style.js";
+import { diagramCachePath, measureDiagram, renderDiagram, requestedPaint } from "./node.js";
+import { DARK_BACKGROUND, LIGHT_BACKGROUND, TALL, UNASKED_BORDERS, UNASKED_THEME, WIDE } from "./draw.js";
+import { ENGINE_VERSION } from "../data/engine.js";
+import { MERMAID_BORDERS_ENV, MERMAID_THEME_ENV, THEME_ENV } from "../data/markup.js";
+import { printedText, printedWidth } from "../layout/measure.js";
+import { ANSI_RE } from "../style.js";
 
 /** Two widths, because the same graph drawn at each is two different drawings and the key has to say so. */
 const WIDTH = 72;
@@ -79,7 +69,7 @@ const cacheFiles = (): string[] => {
 
 describe("how the renderer is reached", () => {
   /** This module's own source, which is where a load-time property is readable and nowhere else. */
-  const OWN_SOURCE = fs.readFileSync(fileURLToPath(new URL("./diagram.ts", import.meta.url)), "utf8");
+  const OWN_SOURCE = fs.readFileSync(fileURLToPath(new URL("./node.ts", import.meta.url)), "utf8");
   /** A VALUE import of the renderer, anywhere in the file. `import type` is erased and costs nothing, so it passes. */
   const STATIC_VALUE_IMPORT = /^import\s+(?!type\b)[^;]*from\s+"@tayomi\/mermaid2term"/m;
 
@@ -158,6 +148,13 @@ describe("the drawing itself", () => {
     const onDark = diagramCachePath(SOURCE, WIDTH, stateDir, { theme: A_THEME, background: DARK_BACKGROUND });
     const onLight = diagramCachePath(SOURCE, WIDTH, stateDir, { theme: A_THEME, background: LIGHT_BACKGROUND });
     expect(onLight).not.toBe(onDark);
+  });
+
+  it("draws for the side it is asked, whatever side the host is on: the same drawing as a light host's", () => {
+    const asked = renderDiagram(SOURCE, WIDTH, stateDir, undefined, PAINTED_ENV, undefined, false, LIGHT_BACKGROUND);
+    const onLight = renderDiagram(SOURCE, WIDTH, stateDir, undefined, { ...PAINTED_ENV, [THEME_ENV]: LIGHT_BACKGROUND });
+    expect(asked).toBe(onLight);
+    expect(asked).not.toBe(renderDiagram(SOURCE, WIDTH, stateDir, undefined, PAINTED_ENV));
   });
 
   it("MIRRORS the palette for a light terminal, the same drawing under different escapes", () => {

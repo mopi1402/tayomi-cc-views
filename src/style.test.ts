@@ -403,6 +403,9 @@ describe("a code span pushed until it is legible ON the fill under it", () => {
   const inkOn = async (theme: string, fill: string): Promise<string> => {
     vi.stubEnv(THEME_ENV, theme);
     vi.resetModules();
+    // A fresh module graph holds a fresh port, which no edge has filled yet.
+    const { install } = await import("./platform/platform.js");
+    install((await import("./platform/node.js")).nodePlatform);
     const S = (await import("./style.js")) as typeof import("./style.js");
     S.extendTags(
       Object.fromEntries(Object.entries(FILLS).map(([n, [r, g, b]]) => [n, S.rgb(r, g, b)]))

@@ -1,17 +1,15 @@
-// What Claude Code's own markdown pass makes of a drawing, judged with the parser it bundles. A suite for the whole
-// engine rather than a module, so it lives here: every view, fed what a real message holds, must leave that pass as
-// plain text, with every escape sequence whole. A drawing the parser would restyle is a frame sheared on screen, and
-// this is where it turns red instead, before a release rather than in a screenshot.
+// What Claude Code's markdown pass makes of a drawing, judged with marked 15.0.12, the parser it bundled up to its
+// 2.1.327. A suite for the whole engine rather than a module, so it lives here: every view, fed what a real message
+// holds, must leave that pass as plain text, with every escape sequence whole. A drawing the parser would restyle is a
+// frame sheared on screen, and this is where it turns red instead, before a release rather than in a screenshot.
 //
-// The sentinel at the end keeps the judge honest: it checks that the Claude Code installed here still bundles the
-// marked this engine pins. A Claude Code that moved on fails it, which says to pin the new parser and run this again.
+// No sentinel ties the judge to the Claude Code installed here any more: from 2.1.329 it reads markdown with a lexer of
+// its own, which no package ships and nothing can pin. marked is the nearest judge left, no longer the same one.
 
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import { Lexer, type Token } from "marked";
 import { transform } from "../../src/pipeline.js";
 
@@ -80,41 +78,5 @@ describe("a drawing, through Claude Code's markdown pass", () => {
         const out = render(fs.readFileSync(path.join(dir, file), "utf8"));
         expect(restyled(out), file).toEqual([]);
       }
-  });
-});
-
-/** The Claude Code binary installed here: CLAUDE_CODE_BIN, else the newest under ~/.local/share/claude/versions. */
-function claudeCodeBinary(): string | undefined {
-  const named = process.env.CLAUDE_CODE_BIN;
-  if (named) return fs.existsSync(named) ? named : undefined;
-  const dir = path.join(os.homedir(), ".local", "share", "claude", "versions");
-  if (!fs.existsSync(dir)) return undefined;
-  const newest = fs
-    .readdirSync(dir)
-    .filter((v) => /^\d+\.\d+\.\d+$/.test(v))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .at(-1);
-  return newest && path.join(dir, newest);
-}
-
-/** The regular expressions marked's own source spells, long enough to name it. */
-function markedFingerprint(): string[] {
-  const source = fs.readFileSync(createRequire(import.meta.url).resolve("marked").replace(/[^/]+$/, "marked.esm.js"), "latin1");
-  const literals = source.matchAll(/\/((?:\\.|\[(?:\\.|[^\]])*\]|[^/\n\\[])+)\/[gimsuy]*/g);
-  return [...new Set([...literals].map((m) => m[1] ?? "").filter((r) => r.length > 12))];
-}
-
-/** Share of the pinned marked's regular expressions found verbatim in Claude Code 2.1.310: 64 of 71. */
-const FINGERPRINT_FLOOR = 0.85;
-const BINARY = claudeCodeBinary();
-
-describe("the parser this suite judges with", () => {
-  it.skipIf(BINARY === undefined)("is the one the installed Claude Code bundles", () => {
-    const bundle = fs.readFileSync(BINARY ?? "", "latin1");
-    const rules = markedFingerprint();
-    const found = rules.filter((r) => bundle.includes(r)).length / rules.length;
-    expect(found, `Claude Code at ${BINARY ?? ""} no longer bundles the pinned marked: pin its parser`).toBeGreaterThan(
-      FINGERPRINT_FLOOR
-    );
   });
 });

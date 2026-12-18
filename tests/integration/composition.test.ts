@@ -10,16 +10,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleMessageDisplay } from "../../src/hook/runner.js";
+import { DECORATED_ZONE, FENCED_ZONE, zoneKey, type Piece } from "../../src/platform/fleet.js";
 import { COMPOSE_PROTOCOL, announce, peersDir } from "../../src/platform/peers.js";
-import {
-  DECORATED_ZONE,
-  FENCED_ZONE,
-  composeMessageDir,
-  piecePath,
-  rawVerdictPath,
-  zoneKey,
-  type Piece,
-} from "../../src/platform/compose.js";
+import { composeMessageDir, piecePath, rawVerdictPath } from "../../src/platform/compose.js";
 import { ENGINE_VERSION } from "../../src/data/engine.js";
 import { ENGINES_DIR_ENV, SCRATCH_DIR } from "../../src/data/markup.js";
 import { ANSI_RE } from "../../src/style.js";

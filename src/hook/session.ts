@@ -20,6 +20,10 @@ import { declaredViews } from "../template/load.js";
 import { notice } from "../notice.js";
 import { BOLD, DIM, RESET, parseStdin, readStdin, sgr, stringField } from "@tayomi/utils";
 import type { RenderOptions } from "../options.js";
+import { install } from "../platform/platform.js";
+import { nodePlatform } from "../platform/node.js";
+
+install(nodePlatform);
 
 /**
  * The dress the printed warning wears: the notice kit's header-and-box, in the accent TAYOMI's own session notices

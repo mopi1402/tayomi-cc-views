@@ -20,11 +20,15 @@
 
 import { displayWidth } from "./layout/width.js";
 import { ANSI_RE } from "./style.js";
+import { FRAME_BL, FRAME_BR, FRAME_H, FRAME_TEE_L, FRAME_TEE_R, FRAME_TL, FRAME_TR, FRAME_V } from "./data/glyphs.js";
 
 /** Visible width: what the terminal shows, with the ANSI escapes discounted. */
 function visibleWidth(text: string): number {
   return displayWidth(text.replace(ANSI_RE, ""));
 }
+
+/** What parts a row from either side of its frame. */
+const GAP = " ";
 
 /**
  * An accent header, then the rows in one closed box, padded to the widest VISIBLE row; a `null` row draws a divider,
@@ -35,10 +39,10 @@ export function notice(header: string, rows: ReadonlyArray<string | null>): stri
   const body = rows.filter((row): row is string => row !== null);
   if (body.length === 0) return header;
   const width = Math.max(...body.map(visibleWidth));
-  const rule = (left: string, right: string): string => `${left}${"─".repeat(width + 2)}${right}`;
-  const pad = (row: string): string => `│ ${row}${" ".repeat(width - visibleWidth(row))} │`;
-  const framed = rows.map((row) => (row === null ? rule("├", "┤") : pad(row)));
-  return [header, rule("╭", "╮"), ...framed, rule("╰", "╯")].join("\n");
+  const rule = (left: string, right: string): string => `${left}${FRAME_H.repeat(width + 2 * GAP.length)}${right}`;
+  const pad = (row: string): string => `${FRAME_V}${GAP}${row}${" ".repeat(width - visibleWidth(row))}${GAP}${FRAME_V}`;
+  const framed = rows.map((row) => (row === null ? rule(FRAME_TEE_L, FRAME_TEE_R) : pad(row)));
+  return [header, rule(FRAME_TL, FRAME_TR), ...framed, rule(FRAME_BL, FRAME_BR)].join("\n");
 }
 
 /** What a fold leaves in a shortened row: ASCII on purpose, the one-char "…" being ambiguous-width (header note). */

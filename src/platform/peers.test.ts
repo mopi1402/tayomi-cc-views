@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ENGINES_DIR, ENGINES_DIR_ENV, NO_YIELD_ENV, SCRATCH_DIR } from "../data/markup.js";
+import { composeRole, defersView } from "./fleet.js";
 import {
   COMPOSE_PROTOCOL,
   PEER_STALE_MS,
@@ -18,9 +19,7 @@ import {
   claimMuteWarning,
   clearRoster,
   compareVersions,
-  composeRole,
   composedRole,
-  defersView,
   electedLosses,
   holdElection,
   mutePeers,

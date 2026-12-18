@@ -10,12 +10,36 @@ import {
   STACK_MARK,
   dropControl,
 } from "./data/marks.js";
-import { activeTheme, counterpart, isLight, slotIsDark, type Theme } from "./platform/theme.js";
+import {
+  ESC,
+  BG_FIRST,
+  BG_LAST,
+  BG_BRIGHT_FIRST,
+  BG_BRIGHT_LAST,
+  BG_TO_FG,
+  EXT_BG,
+  EXT_FG,
+  INDEX_SEL,
+  RGB_SEL,
+  EXT_SPAN,
+  SGR,
+  PARAM,
+  BOLD,
+  DIM,
+  RESET,
+  FG_FIRST,
+  FG_LAST,
+  FG_BRIGHT_FIRST,
+  FG_BRIGHT_LAST,
+  BRIGHT_TO_SLOT,
+  indexRgb,
+} from "./data/sgr.js";
+import { DEFAULT_THEME, counterpart, isLight, slotIsDark, type Theme } from "./data/theme.js";
+import { platform } from "./platform/platform.js";
 
 export { CODE_TICK, RESUME_MARK, SPAN_MARK };
 
-const ESC = "\x1b";
-export const R = `${ESC}[0m`;
+export const R = `${ESC}[${RESET}m`;
 
 const LEADING_BLANK_RE = /^[ \t]/;
 /**
@@ -29,32 +53,6 @@ const RESET_NAME = "/";
 const CODE = "code";
 const SPACE = " ";
 
-// A base-sixteen background sits ten above its foreground; the extended forms differ only by their selector.
-const BG_FIRST = 40;
-const BG_LAST = 47;
-const BG_BRIGHT_FIRST = 100;
-const BG_BRIGHT_LAST = 107;
-const BG_TO_FG = 10;
-const EXT_BG = 48;
-const EXT_FG = 38;
-// Parameters an extended colour spends, selector included. A foreground is skipped by the SAME table, or a `38;5;44`
-// accent would be read as a cyan chip.
-const INDEX_SEL = "5";
-const RGB_SEL = "2";
-const EXT_SPAN: Record<string, number> = { [INDEX_SEL]: 3, [RGB_SEL]: 5 };
-const SGR = /^\x1b\[([0-9;]*)m$/;
-const PARAM = ";";
-const BOLD = "1";
-// The bright run continues the same sixteen, which is why it starts eight in.
-const FG_FIRST = 30;
-const FG_LAST = 37;
-const FG_BRIGHT_FIRST = 90;
-const FG_BRIGHT_LAST = 97;
-const BRIGHT_TO_SLOT = 8;
-
-/** Asked ONCE: a hook lives the length of one message and the answer costs disk. */
-const THEME = activeTheme();
-const TERMINAL_IS_LIGHT = isLight(THEME);
 
 /** A NaN would spell the word into the sequence, so it takes the floor. */
 const BYTE_LAST = 255;
@@ -80,8 +78,8 @@ const pill = (ink: number, fill: number): string =>
 // Every raw sequence written ONCE; the semantic tags below ALIAS these.
 const BASE: Record<string, string> = {
   [RESET_NAME]: R,
-  b: `${ESC}[1m`,
-  dim: `${ESC}[2m`,
+  b: `${ESC}[${BOLD}m`,
+  dim: `${ESC}[${DIM}m`,
   red: `${ESC}[1;31m`,
   green: `${ESC}[1;32m`,
   yellow: `${ESC}[1;33m`,
@@ -101,30 +99,10 @@ const BASE: Record<string, string> = {
   navy: ansi256(25),
   salmon: ansi256(209),
   mint: ansi256(121),
-  // The one fill in this table that TURNS OVER with the terminal: a neutral is only neutral against something, and
-  // near-white reads as a band on a dark screen and as nothing on a light one. Swapping the pair keeps the contrast.
-  chip: TERMINAL_IS_LIGHT ? pill(CUBE_WHITE, CUBE_BLACK) : pill(CUBE_BLACK, CUBE_WHITE),
 };
 
-// The xterm-256 geometry, which is what makes an INDEX measurable: a 6x6x6 cube of fixed levels, then a 24-step grey
-// ramp. The first sixteen are the theme's own and no arithmetic reaches them.
-const CUBE_FIRST = 16;
-const CUBE_SIDE = 6;
-const CUBE_LEVELS = [0, 95, 135, 175, 215, 255];
-const RAMP_FIRST = CUBE_FIRST + CUBE_SIDE ** 3;
-const RAMP_BASE = 8;
-const RAMP_STEP = 10;
-const INDEX_LAST = 255;
-
-function indexRgb(n: number): number[] | undefined {
-  if (!Number.isInteger(n) || n < CUBE_FIRST || n > INDEX_LAST) return undefined;
-  if (n >= RAMP_FIRST) {
-    const v = RAMP_BASE + (n - RAMP_FIRST) * RAMP_STEP;
-    return [v, v, v];
-  }
-  const i = n - CUBE_FIRST;
-  return [2, 1, 0].map((p) => CUBE_LEVELS[Math.floor(i / CUBE_SIDE ** p) % CUBE_SIDE]);
-}
+/** Built on the first sided read (sided, below): nothing here may ask the platform while a module loads. */
+let SIDED: Sided | undefined;
 
 // WCAG relative luminance, spelled out rather than approximated by "is the sum of the channels high", which calls a
 // saturated blue light.
@@ -175,7 +153,7 @@ const CYAN_CHIP = `${ESC}[1;30;46m`;
 const BLUE_FILL = 20;
 const MAGENTA_FILL = 127;
 /** Through the same door every derived chip goes through, so no ink here is declared where one could be measured. */
-const indexChip = (n: number): string => chipOf(ansi256(n)) ?? BASE.chip;
+const indexChip = (n: number): string => chipOf(ansi256(n)) ?? sided().tags.chip;
 const BLUE_CHIP = indexChip(BLUE_FILL);
 const MAGENTA_CHIP = indexChip(MAGENTA_FILL);
 // `low` and `dim` are a WEIGHT, so nothing about them is measurable and this grey is a choice.
@@ -200,11 +178,6 @@ const CODE_INK: Record<Theme, string> = {
   "dark-daltonized": rgb(153, 204, 255),
 };
 
-// A span's ink is chosen against the FILL UNDER IT, never against the theme: a code span inside the neutral pill used
-// to take the terminal's value and land at a contrast of 1.62. The counterpart keeps the VARIANT, or an `ansi` or
-// daltonized reader would get, inside a band, the one palette they went out of their way not to be shown.
-const CODE_ON_LIGHT = CODE_INK[TERMINAL_IS_LIGHT ? THEME : counterpart(THEME)];
-const CODE_ON_DARK = CODE_INK[TERMINAL_IS_LIGHT ? counterpart(THEME) : THEME];
 
 const BG = "_bg";
 const CAP = "_cap";
@@ -234,14 +207,7 @@ const TAGS: Record<string, string> = {
   tip: BASE.green,
   important: BASE.purple,
   caution: BASE.red,
-  // The value for a span sitting on the TERMINAL, which is the only fill this table can know about. A span inside a
-  // band is resolved by renderTags, the one storey that holds the stack of what is open under it.
-  [CODE]: TERMINAL_IS_LIGHT ? CODE_ON_LIGHT : CODE_ON_DARK,
-  title: BASE.chip,
   box_rule: `${ESC}[38;5;238m`,
-  // Bright white is a SLOT, so on a light screen it is roughly the background and the title goes with it. The
-  // replacement is the WEIGHT alone: `1;30` comes out grey on white, and the cube's black would derive a chip.
-  box_title: TERMINAL_IS_LIGHT ? BASE.b : `${ESC}[1;97m`,
   // semantic filled-background chips
   pass_bg: GREEN_CHIP,
   warn_bg: YELLOW_CHIP,
@@ -265,14 +231,56 @@ const TAGS: Record<string, string> = {
   cyan_bg: CYAN_CHIP,
   key_bg: CYAN_CHIP,
   dim_bg: GREY_CHIP,
-  // `chip` already carries a background, so it names ITSELF as its fill. Without these lines the cap fell back to the
-  // whole sequence and painted a BLACK glyph inside the white box.
-  chip_bg: BASE.chip,
-  title_bg: BASE.chip,
   // `tone_cap` is absent ON PURPOSE: every `_cap` derives from the `_bg` beside it.
   [TONE]: NEUTRAL,
-  [TONE_BG]: BASE.chip,
 };
+
+/** The half of the palette that turns over with the terminal, and the two code inks a fill picks between. */
+interface Sided {
+  light: boolean;
+  codeOnLight: string;
+  codeOnDark: string;
+  tags: Record<string, string>;
+}
+
+function sidedFor(theme: Theme): Sided {
+  const light = isLight(theme);
+  // A span's ink is chosen against the FILL UNDER IT, never against the theme: a code span inside the neutral pill used
+  // to take the terminal's value and land at a contrast of 1.62. The counterpart keeps the VARIANT, or an `ansi` or
+  // daltonized reader would get, inside a band, the one palette they went out of their way not to be shown.
+  const codeOnLight = CODE_INK[light ? theme : counterpart(theme)];
+  const codeOnDark = CODE_INK[light ? counterpart(theme) : theme];
+  // The one fill that TURNS OVER with the terminal: a neutral is only neutral against something, and near-white reads
+  // as a band on a dark screen and as nothing on a light one. Swapping the pair keeps the contrast.
+  const chip = light ? pill(CUBE_WHITE, CUBE_BLACK) : pill(CUBE_BLACK, CUBE_WHITE);
+  return {
+    light,
+    codeOnLight,
+    codeOnDark,
+    tags: {
+      chip,
+      // The value for a span sitting on the TERMINAL, which is the only fill this table can know about. A span inside
+      // a band is resolved by renderTags, the one storey that holds the stack of what is open under it.
+      [CODE]: light ? codeOnLight : codeOnDark,
+      title: chip,
+      // Bright white is a SLOT, so on a light screen it is roughly the background and the title goes with it. The
+      // replacement is the WEIGHT alone: `1;30` comes out grey on white, and the cube's black would derive a chip.
+      box_title: light ? BASE.b : `${ESC}[1;97m`,
+      // `chip` already carries a background, so it names ITSELF as its fill. Without these lines the cap fell back to
+      // the whole sequence and painted a BLACK glyph inside the white box.
+      chip_bg: chip,
+      title_bg: chip,
+      [TONE_BG]: chip,
+    },
+  };
+}
+
+/** Asked ONCE, on the first sided colour drawn: a hook lives the length of one message and the answer costs disk. */
+const sided = (): Sided => (SIDED ??= sidedFor(platform().theme()));
+
+/** The names that wait on the side, read off any one side's table: every other name resolves while a module loads. */
+const SIDED_NAMES: ReadonlySet<string> = new Set(Object.keys(sidedFor(DEFAULT_THEME).tags));
+
 
 /** The delimiters are regex punctuation, so a pattern quoting one must escape it. */
 const BRACE_CHAR = /[{}]/g;
@@ -619,6 +627,7 @@ function resolveTag(name: string): string | undefined {
     if (derived !== undefined) return derived;
   }
   if (Object.prototype.hasOwnProperty.call(TAGS, name)) return TAGS[name];
+  if (SIDED_NAMES.has(name)) return sided().tags[name];
   return derivedTag(name);
 }
 
@@ -628,7 +637,7 @@ function resolveTag(name: string): string | undefined {
  * entries, so a reader gets the rule rather than a list that could never be complete.
  */
 export function tagNames(): string[] {
-  return [...new Set([...Object.keys(TAGS), ...Object.keys(EXTENDED)])].sort();
+  return [...new Set([...Object.keys(TAGS), ...SIDED_NAMES, ...Object.keys(EXTENDED)])].sort();
 }
 
 /**
@@ -636,7 +645,7 @@ export function tagNames(): string[] {
  * answers for one install and can only be read where that install is running.
  */
 export function builtinTagNames(): string[] {
-  return Object.keys(TAGS).sort();
+  return [...Object.keys(TAGS), ...SIDED_NAMES].sort();
 }
 
 /** The suffixes a colour name derives into, so a reader can state the rule rather than enumerate its results. */
@@ -720,7 +729,8 @@ function resolveOpen(name: string, open: readonly string[]): string | undefined 
   if (name !== CODE || Object.prototype.hasOwnProperty.call(EXTENDED, CODE)) return resolveTag(name);
   const seq = surface(open);
   const side = seq === undefined ? undefined : fillIsLight(seq);
-  const base = (side ?? TERMINAL_IS_LIGHT) ? CODE_ON_LIGHT : CODE_ON_DARK;
+  const { light, codeOnLight, codeOnDark } = sided();
+  const base = (side ?? light) ? codeOnLight : codeOnDark;
   const fill = seq === undefined ? undefined : extRgb(seq, EXT_BG);
   const ink = fill === undefined ? undefined : extRgb(base, EXT_FG);
   // Unreadable pixels on either side leave the value alone: an `ansi` theme names a slot for its code colour, and half

@@ -7,11 +7,11 @@ import { CODE_TICK, NL, QUOTE_MARK } from "./data/markup.js";
 import { foldText } from "./layout/wrap.js";
 import { printedWidth } from "./layout/measure.js";
 import { inert, inertText, spanClose, spanOpen } from "./style.js";
+import { FRAME_H, GUTTER_BAR } from "./data/glyphs.js";
 
 const BULLET = "• ";
 /** The glyph box.view draws its gutter with: a quote here reads as the quote view's band. */
-const QUOTE_BAR = "▎ ";
-const RULE = "─";
+const QUOTE_BAR = `${GUTTER_BAR} `;
 /** One level of list nesting, and the indent a code line sits at. */
 const NEST = "  ";
 const HEADING_TAG = "b";
@@ -97,7 +97,7 @@ export function drawMarkdown(source: string, width: number): string {
     }
     if (isRule(line)) {
       flush();
-      out.push(RULE.repeat(width));
+      out.push(FRAME_H.repeat(width));
       continue;
     }
     if (HEADING_RE.test(line)) {

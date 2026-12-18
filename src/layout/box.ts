@@ -3,39 +3,33 @@
 // not to the terminal, which keeps a one-line block one line wide.
 
 import { RESET_MARK, tagMark } from "../style.js";
-import { RULE_MARK, isRule } from "./marks.js";
+import { FRAME_BL, FRAME_BR, FRAME_H, FRAME_TL, FRAME_TR, FRAME_V } from "../data/glyphs.js";
+import { RULE_MARK, TAIL_MARK, isRule } from "./marks.js";
 import { printedText, printedWidth } from "./measure.js";
 import { wrapLine } from "./wrap.js";
 
-// Every width below is DERIVED from these pieces rather than counted by hand, so the day the corners go square no
-// arithmetic elsewhere is left believing a dash run is three columns long.
-const V = "│";
-const H = "─";
-const TL = "╭";
-const TR = "╮";
-const BL = "╰";
-const BR = "╯";
+// Every width below derives from the glyphs and PAD, never counted by hand.
 const PAD = " ";
 
-const EDGES = 2 * printedWidth(V);
+const EDGES = 2 * printedWidth(FRAME_V);
 
 /**
  * What the frame spends on every content line: "│ " on the left, " │" on the right, so that difference IS the box's
  * content width. Exported because a caller composing a line the frame must accept whole (the @aside region) measures
  * against the same number.
  */
-export const BOX_CHROME = 2 * printedWidth(V + PAD);
+export const BOX_CHROME = 2 * printedWidth(FRAME_V + PAD);
 
 /** An inner rule keeps no trailing space: it runs from its prefix into the border. */
 const RULE_ROW_CHROME = EDGES + printedWidth(PAD);
 
-const BADGE_TAIL = `${H}${H}${TR}`;
+const BADGE_TAIL = `${FRAME_H}${FRAME_H}${FRAME_TR}`;
 /** "╭" + fill + " " + badge + " " + "──╮", less the fill and the badge themselves. */
-const BADGE_CHROME = printedWidth(TL + PAD + PAD + BADGE_TAIL);
+const BADGE_CHROME = printedWidth(FRAME_TL + PAD + PAD + BADGE_TAIL);
 // A rule never drops below one dash, so a long badge widens the box instead of colliding with the corner, and an empty
 // box still draws as a box.
 const MIN_FILL = 1;
-const MIN_TOTAL = printedWidth(TL) + MIN_FILL + printedWidth(TR);
+const MIN_TOTAL = printedWidth(FRAME_TL) + MIN_FILL + printedWidth(FRAME_TR);
 
 // A blank line between two @each blocks is emitted unconditionally, so a template that spaces its sections would show a
 // gap for a section that rendered nothing. Collapsing a run turns that into a separator appearing only BETWEEN two
@@ -60,19 +54,20 @@ export function collapseBlanks(lines: string[]): string[] {
   return out;
 }
 
-const border = (edge: string): string => `${tagMark(edge)}${V}${RESET_MARK}`;
+const border = (edge: string): string => `${tagMark(edge)}${FRAME_V}${RESET_MARK}`;
 
 /**
  * A rule with a prefix sets it off from its dashes; one without runs from the border. A prefix already ending ON the
  * rule's own line runs straight into the fill: a space there would notch a line whose job is to be unbroken.
  */
-const RUNS_ON = new RegExp(`${H}$`);
+// eslint-disable-next-line security/detect-non-literal-regexp
+const RUNS_ON = new RegExp(`${FRAME_H}$`);
 const ruleGap = (text: string, w: number): string =>
   w > 0 && !RUNS_ON.test(printedText(text)) ? PAD : "";
 
 /** A measured cell drawn as a length of the rule. Closed, so a hollow column drops it whole and leaves nothing open. */
 export const ruleFill = (width: number): string =>
-  width <= 0 ? "" : `${tagMark("box_rule")}${H.repeat(width)}${RESET_MARK}`;
+  width <= 0 ? "" : `${tagMark("box_rule")}${FRAME_H.repeat(width)}${RESET_MARK}`;
 
 const contentTotal = (line: string): number => printedWidth(line) + BOX_CHROME;
 
@@ -86,7 +81,7 @@ function rulePrefix(line: string): { text: string; width: number } {
 
 /** The dashes a rule fills with. Never fewer than one, or a rule squeezed to nothing reads as a line the body lost. */
 const dashRun = (n: number): string =>
-  `${tagMark("box_rule")}${H.repeat(Math.max(MIN_FILL, n))}${RESET_MARK}`;
+  `${tagMark("box_rule")}${FRAME_H.repeat(Math.max(MIN_FILL, n))}${RESET_MARK}`;
 
 /**
  * The same, for a line that may be a RULE, which does not cost what it measures: sized on its prefix alone it
@@ -105,18 +100,20 @@ function row(text: string, total: number, edge: string, width = printedWidth(tex
 }
 
 function fullRule(total: number, edge: string): string {
-  const dashes = H.repeat(total - EDGES);
+  const dashes = FRAME_H.repeat(total - EDGES);
   return `${border(edge)}${tagMark("box_rule")}${dashes}${RESET_MARK}${border(edge)}`;
 }
 
 // `limit` is HANDED IN rather than probed here: taking it as a value is what keeps this layer free of platform imports.
+// `span` takes the whole of it, for a page whose width is known and capped (a picture), where content-sized is waste.
 export function frameBox(
   head: string,
   right: string,
   rawBody: string[],
   foot: string[],
   tone: string | undefined,
-  limit: number
+  limit: number,
+  span = false
 ): string[] {
   const body = collapseBlanks(rawBody).flatMap((l) =>
     isRule(l) ? [l] : wrapLine(l, limit - BOX_CHROME)
@@ -131,14 +128,14 @@ export function frameBox(
     (n, x) => Math.max(n, x),
     0
   );
-  const total = Math.max(fits, h + BOX_CHROME, r > 0 ? r + BADGE_CHROME + MIN_FILL : MIN_TOTAL);
+  const total = Math.max(fits, h + BOX_CHROME, r > 0 ? r + BADGE_CHROME + MIN_FILL : MIN_TOTAL, span ? limit : 0);
   const fill = total - BADGE_CHROME - r;
   const out: string[] = [];
   // With no badge the rule runs unbroken: the two spaces framing a badge would otherwise leave a gap in the border.
   out.push(
     r === 0
-      ? `${tagMark(edge)}${TL}${H.repeat(total - EDGES)}${TR}${RESET_MARK}`
-      : `${tagMark(edge)}${TL}${H.repeat(fill)}${PAD}${RESET_MARK}` +
+      ? `${tagMark(edge)}${FRAME_TL}${FRAME_H.repeat(total - EDGES)}${FRAME_TR}${RESET_MARK}`
+      : `${tagMark(edge)}${FRAME_TL}${FRAME_H.repeat(fill)}${PAD}${RESET_MARK}` +
           `${right}${tagMark(edge)}${PAD}${BADGE_TAIL}${RESET_MARK}`
   );
   out.push(row(head, total, edge, h));
@@ -164,8 +161,15 @@ export function frameBox(
       out.push(row(text, total, edge, printedWidth(line)));
     }
   }
-  out.push(`${tagMark(edge)}${BL}${H.repeat(total - EDGES)}${BR}${RESET_MARK}`);
+  out.push(`${tagMark(edge)}${FRAME_BL}${FRAME_H.repeat(total - EDGES)}${FRAME_BR}${RESET_MARK}`);
   return out;
+}
+
+/** A line with a declared tail, widened just before it so the furniture closes the full width. */
+function reachEdge(line: string, limit: number): string {
+  const at = line.indexOf(TAIL_MARK);
+  if (at === -1) return line;
+  return line.slice(0, at) + PAD.repeat(Math.max(0, limit - printedWidth(line))) + line.slice(at);
 }
 
 /**
@@ -174,7 +178,7 @@ export function frameBox(
  *
  * Body lines are handed back unpadded: with no right border to meet, a pad would be trailing blanks and nothing else.
  */
-export function flowBody(rawBody: string[], limit: number): string[] {
+export function flowBody(rawBody: string[], limit: number, span = false): string[] {
   // A rule with nothing to divide IS the content, and the two laws below would each undo it: the collapsing drops a
   // rule for want of neighbours, and a width measured over the body has nothing to measure. So it takes the width it
   // was HANDED. This is what a lone `@rule` in a bare container draws, and it is the whole of views/hr.view.
@@ -182,10 +186,12 @@ export function flowBody(rawBody: string[], limit: number): string[] {
   if (drawn.length && drawn.every(isRule)) {
     return drawn.map((l) => `${rulePrefix(l).text}${dashRun(limit - rulePrefix(l).width)}`);
   }
-  const body = collapseBlanks(rawBody).flatMap((l) => (isRule(l) ? [l] : wrapLine(l, limit)));
+  const wrapped = collapseBlanks(rawBody).flatMap((l) => (isRule(l) ? [l] : wrapLine(l, limit)));
+  // Spanning, a band that still fits pushes its closing furniture to the edge, as a folded one already squares to it.
+  const body = span ? wrapped.map((l) => reachEdge(l, limit)) : wrapped;
   const total = body.reduce(
     (n, l) => Math.max(n, isRule(l) ? rulePrefix(l).width + MIN_FILL : printedWidth(l)),
-    0
+    span ? limit : 0
   );
   return body.map((l) => (isRule(l) ? `${rulePrefix(l).text}${dashRun(total - rulePrefix(l).width)}` : l));
 }

@@ -5,25 +5,14 @@
 //
 // So the drawing is read by the host's own parser before it leaves, and every construct that parser would see is made
 // inert, one character swapped for a one-column lookalike, until the parser sees nothing but plain text. The parser is
-// marked 15.0.12, the one Claude Code bundles (fingerprinted in its 2.1.310 binary: 64 of the 71 regular expressions of
-// marked 15.0.12 appear in it verbatim, more than in any other release). A bare email or URL stays: the host links it in
-// its own style but prints it whole, so it costs no column.
+// marked 15.0.12, the one Claude Code bundled up to 2.1.327 (fingerprinted in its 2.1.310 binary: 64 of the 71 regular
+// expressions of marked 15.0.12 appear in it verbatim). From 2.1.329 Claude Code reads with a lexer of its own that no
+// package ships: marked is the nearest reading left. A bare email or URL stays: the host links it in its own style but
+// prints it whole, so it costs no column.
 
-import { createRequire } from "node:module";
-// TYPES alone, erased at compile time. Naming the module in a VALUE import is exactly what load() exists to avoid.
 import type * as Marked from "marked";
+import { platform } from "./platform/platform.js";
 import { ANSI_RE, INERT_DASH, INERT_DOT, INERT_STAR, INERT_TICK, R } from "./style.js";
-
-/** The parser's npm home, pinned to the release the host bundles. */
-const PARSER_PKG = "marked";
-
-let parser: typeof Marked | undefined;
-
-/** The parser, loaded on the first drawing of a process, so a message with no view never pays for it. */
-function load(): typeof Marked {
-  parser ??= createRequire(import.meta.url)(PARSER_PKG) as typeof Marked;
-  return parser;
-}
 
 /** Each character the parser reads as markup, and the one-column lookalike that says nothing to it. */
 export const INERT: Readonly<Record<string, string>> = {
@@ -174,7 +163,7 @@ const MAX_PASSES = 8;
  * inert with a lookalike of one column, so the widths the layout measured still hold on screen.
  */
 export function inertForHost(s: string): string {
-  const { Lexer } = load();
+  const { Lexer } = platform().markdown();
   let out = s;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const edits = editsOf(Lexer.lex(out, { gfm: true }), out, 0, PLAIN_BLOCKS);

@@ -13,7 +13,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
-    // The suite must never write where real engines elect: each worker gets a register of its own.
-    setupFiles: ["tests/env-isolation.ts"],
+    // The suite must never write where real engines elect: each worker gets a register of its own. Every module is
+    // then driven as a Node edge would drive it, the platform installed first.
+    setupFiles: ["tests/env-isolation.ts", "tests/node-platform.ts"],
   },
 });

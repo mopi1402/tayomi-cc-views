@@ -20,12 +20,11 @@ import {
   type CodeSpan,
 } from "../style.js";
 import { NL } from "../data/markup.js";
+import { GUTTER_BAR } from "../data/glyphs.js";
 import { CELL_MARK, HANG_MARK, STACK_MARK, TAIL_MARK, VOID_MARK } from "./marks.js";
 import { padCell, printedWidth } from "./measure.js";
 import { clusterMap, displayWidth } from "./width.js";
 
-/** The section bar a template draws down its left margin, and the boundary a wrap infers where none is declared. */
-const GUTTER_BAR = "▎";
 
 // The glyphs a template draws FURNITURE with, as whole Unicode blocks rather than a list: a rule must survive the
 // blanking below, and a keep-list naming box.view's `▎` left columns.view's `│` falling with the label beside it.

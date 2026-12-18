@@ -7,6 +7,12 @@
 // What is exported here and nothing else is the API: a consumer that needs more than this file offers is a design
 // conversation, not a deep import.
 
+import { install } from "./platform/platform.js";
+import { nodePlatform } from "./platform/node.js";
+
+// A library caller runs under Node: the disk, the terminal and the host's config reach the core through this adapter.
+install(nodePlatform);
+
 // The pipeline: one message in, the text to show on screen out.
 export { transform, slice, type DisplayHost } from "./pipeline.js";
 
@@ -16,13 +22,8 @@ export type { RenderOptions } from "./options.js";
 // One view rendered by name, for a host that draws outside the hook flow. Dressing is what a carrier learned about the
 // zone, so such a host can dress a view exactly like the decorator does.
 export { renderView, type Dressing } from "./template/render.js";
-export {
-  loadTemplate,
-  viewsDir,
-  bundledViewsDir,
-  defaultViewsPath,
-  VIEWS_PATH_ENV,
-} from "./template/load.js";
+export { loadTemplate, VIEWS_PATH_ENV } from "./template/load.js";
+export { viewsDir, bundledViewsDir, defaultViewsPath } from "./platform/view-dirs.js";
 
 // The block-data format. Exported because a host may have a second reader of the SAME format (a gate judging the block
 // the engine draws): both must share this parser.

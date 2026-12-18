@@ -3,7 +3,7 @@
 // consumer. The TAYOMI wiring (its views, its injection, its strict view) is covered by the integration suite in
 // plugins/core, not here.
 
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -98,6 +98,14 @@ describe("the zero-config path", () => {
 
   it("hands a message that merely MENTIONS a tag back to the host, markdown intact", () => {
     expect(slice("", "the {{warn}} tag opens a colour")).toBeNull();
+  });
+
+  it("draws for a caller that imports the entry and nothing else, the platform its own business", async () => {
+    // A fresh graph holds a fresh port: only this entry's own install can fill it.
+    vi.resetModules();
+    const entry = (await import("./index.js")) as typeof import("./index.js");
+    const block = fenced("welcome", "title: Welcome!", "message: the hook is wired");
+    expect(entry.transform(block, undefined, true)).not.toContain(BLOCK_HINT);
   });
 });
 

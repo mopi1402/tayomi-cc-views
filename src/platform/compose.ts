@@ -16,33 +16,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { composeRole, peersDir } from "./peers.js";
+import { peersDir } from "./peers.js";
+import { composeRole, setPieces, setStore, type Piece, type PieceStore } from "./fleet.js";
 import { journal } from "./journal.js";
 import { writeAtomic } from "./atomic.js";
-
-/**
- * One zone's replacement, as the winner rendered it: the text to splice, and the count of SOURCE lines it consumed.
- * Lines and never an offset, for the same reason the key is an ordinal: the zone's own lines read verbatim on both
- * sides, and they are the one ruler the two walks share.
- */
-export interface Piece {
-  span: number;
-  text: string;
-}
-
-/** The two carriers a zone can ride, spelled by the store because the key is the store's own naming. */
-export const FENCED_ZONE = "fenced";
-export const DECORATED_ZONE = "decorated";
-export type ZoneKind = typeof FENCED_ZONE | typeof DECORATED_ZONE;
-
-/**
- * The name a zone's piece is filed under: the carrier, the view, and the zone's ordinal among that view's zones on
- * that carrier, in the order written. Every part is filename-safe by construction: a view name is `[\w-]+` before any
- * carrier engages it, and the parts can never impersonate each other, the ordinal being the one part that is digits.
- */
-export function zoneKey(kind: ZoneKind, view: string, ordinal: number): string {
-  return `${kind}-${view}-${ordinal}`;
-}
 
 /** Under the register: the same engines, the same redirect, one conversation. */
 const COMPOSE_DIR = "compose";
@@ -102,34 +79,25 @@ function writeOnce(file: string, body: string): void {
 // one synchronous pass in a process of its own. Null means composition holds no store this flush.
 let MESSAGE: { id: string; dir: string } | null = null;
 
-// What the assembler resolved in its pre-pass, read per zone by the carriers as they splice. A key absent from the
-// map is a zone settled RAW: left exactly as written.
-let PIECES: ReadonlyMap<string, Piece> = new Map();
-
 /** Install the message this flush composes under, or null to stand down. Resets the pieces: they belong to a pre-pass. */
 export function setComposition(messageId: string | null, dir: string = peersDir()): void {
   MESSAGE = messageId === null ? null : { id: messageId, dir };
-  PIECES = new Map();
+  setPieces(new Map());
+  setStore(messageId === null ? null : diskStore(messageId, dir));
 }
 
-/**
- * Publish the piece for a zone this SPEAKER won: what it rendered, over the span it consumed. A no-op in every other
- * role, so the carriers call it unconditionally from the exact points where a zone's fate is decided.
- */
-export function publishPiece(key: string, span: number, text: string): void {
-  if (composeRole() !== "speaker" || MESSAGE === null) return;
-  writeOnce(piecePath(MESSAGE.id, key, MESSAGE.dir), JSON.stringify({ span, text }));
-  journal("piece", { msg: MESSAGE.id, key, span }, MESSAGE.dir);
-}
-
-/**
- * Publish the RAW verdict for a zone this SPEAKER won and declines: its own fail-open, told to the assembler so the
- * wait ends now instead of at the budget. The zone shows as written, which is what fail-open has always meant.
- */
-export function publishRaw(key: string): void {
-  if (composeRole() !== "speaker" || MESSAGE === null) return;
-  writeOnce(rawVerdictPath(MESSAGE.id, key, MESSAGE.dir), "");
-  journal("declined", { msg: MESSAGE.id, key }, MESSAGE.dir);
+/** A speaker's word on a zone, written once beside the message's other pieces and journaled. */
+function diskStore(id: string, dir: string): PieceStore {
+  return {
+    piece: (key, piece) => {
+      writeOnce(piecePath(id, key, dir), JSON.stringify(piece));
+      journal("piece", { msg: id, key, span: piece.span }, dir);
+    },
+    raw: (key) => {
+      writeOnce(rawVerdictPath(id, key, dir), "");
+      journal("declined", { msg: id, key }, dir);
+    },
+  };
 }
 
 /** A piece file's word, or null for one missing or unreadable: the caller keeps waiting, the budget decides. */
@@ -158,7 +126,7 @@ function readPiece(file: string): Piece | null {
  * render ever blocks mid-walk.
  */
 export async function gatherPieces(zoneKeys: string[], budgetMs: number = PIECE_WAIT_MS): Promise<void> {
-  PIECES = new Map();
+  setPieces(new Map());
   if (composeRole() !== "assembler" || MESSAGE === null || zoneKeys.length === 0) return;
   const { id, dir } = MESSAGE;
   const found = new Map<string, Piece>();
@@ -191,16 +159,7 @@ export async function gatherPieces(zoneKeys: string[], budgetMs: number = PIECE_
     { msg: id, waited, found: keysWord(found.keys()), declined: keysWord(declined), expired: keysWord(pending) },
     dir
   );
-  PIECES = found;
-}
-
-/**
- * The piece the ASSEMBLER splices for the zone under `key`, or undefined for a zone left exactly as written: a raw
- * verdict, a wait that expired, or any other role asking. The carriers' one question.
- */
-export function pieceFor(key: string): Piece | undefined {
-  if (composeRole() !== "assembler") return undefined;
-  return PIECES.get(key);
+  setPieces(found);
 }
 
 /**
