@@ -5,6 +5,7 @@
 // decoupled by two per pair.
 
 import { ANSI_RE, TAG_RE, isTag, overCode } from "../style.js";
+import { FIGURE_RE } from "../data/marks.js";
 import { HANG_MARK, RULE_MARK } from "./marks.js";
 import { displayWidth } from "./width.js";
 
@@ -12,7 +13,8 @@ import { displayWidth } from "./width.js";
 // none of them costs a column. The backticks a span holds as its text are not delimiters and cost theirs like any other
 // glyph. Exported as TEXT for the caller asking what glyph a line ends on, which no width says.
 export function printedText(s: string): string {
-  const bare = s.split(RULE_MARK).join("").split(HANG_MARK).join("");
+  // A figure lies over cells the line already holds as blanks.
+  const bare = s.split(RULE_MARK).join("").split(HANG_MARK).join("").replace(FIGURE_RE, "");
   return overCode(bare, (text) => text)
     .replace(TAG_RE, (m: string, name: string) => (isTag(name) ? "" : m))
     .replace(ANSI_RE, "");

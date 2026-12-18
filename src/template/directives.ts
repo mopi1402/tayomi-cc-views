@@ -43,11 +43,12 @@ import { IN_BOX, IN_BOX_BARE, IN_EACH, TOP, readsHere } from "../data/grammar.js
 import { asideMainWidth, composeAside, type AsideAlign } from "../layout/aside.js";
 import { BOX_CHROME, flowBody, frameBox } from "../layout/box.js";
 import { columnWidths, hollowFields, type PadCtx } from "../layout/columns.js";
+import { figureOf } from "../data/marks.js";
 import { HANG_MARK, RULE_MARK } from "../layout/marks.js";
 import { printedWidth } from "../layout/measure.js";
 import { lookup, nameField, peek, stringify, type Tables, type Scope } from "../scope.js";
 import { fillTone, toneClass } from "../style.js";
-import { loadTemplate } from "./load.js";
+import { loadTemplate, viewImage } from "./load.js";
 import type { Template } from "./parse.js";
 import { subst } from "./substitute.js";
 import type { ObjectLists } from "./view-data.js";
@@ -157,20 +158,27 @@ function asideRows(name: string, dirs: string | string[]): string[] {
   return rows.slice(first, last);
 }
 
+// The art's rectangle as blank cells, its first row carrying the view's image; the art itself without one.
+export function figureRows(name: string, dirs: string | string[], art: string[]): string[] {
+  const uri = viewImage(name, Array.isArray(dirs) ? dirs : [dirs]);
+  if (uri === undefined || art.length === 0) return art;
+  const cols = Math.max(...art.map(printedWidth));
+  const blank = " ".repeat(cols);
+  return art.map((_, r) => (r === 0 ? figureOf({ cols, rows: art.length, uri }) + blank : blank));
+}
+
 // A view drawn INSIDE another: RENDERED, unlike an aside's rows, and with ITS OWN declarations, or a view would change
 // look depending on who drew it. Null for every way an include cannot happen, and the caller then prints the LINE.
 function useRows(
   name: string,
   field: string | null,
   scope: Scope,
-  limit: number,
-  viewsPath: string | string[],
-  drawing: readonly string[]
+  canvas: Canvas
 ): string[] | null {
-  if (drawing.includes(name)) return null;
+  if (canvas.drawing.includes(name)) return null;
   let tpl: Template;
   try {
-    tpl = loadTemplate(name, viewsPath);
+    tpl = loadTemplate(name, canvas.viewsPath);
   } catch {
     return null;
   }
@@ -180,28 +188,34 @@ function useRows(
   // render.
   if (field != null) lookup(scope, field);
   const sub: Scope = { ...(data as Scope), __labelWidth: tpl.labelWidth };
-  const rows = renderBody(tpl.body, sub, tpl.tables, tpl.objectLists, limit, viewsPath, [
-    ...drawing,
-    name,
-  ]);
+  const rows = renderBody(tpl.body, sub, tpl.tables, tpl.objectLists, { ...canvas, drawing: [...canvas.drawing, name] });
   // Filled HERE, never left to render.ts's single pass, which carries the CALLER's class and would paint an included
   // banner's band in it.
   const cls = toneClass(nameField(sub, FIELD_TONE), nameField(sub, FIELD_TYPE), tpl.tone);
   return rows.map((row) => fillTone(row, cls));
 }
 
-// `limit` is the box width ceiling and `viewsPath` the ordered template dirs, both resolved once by the render entry
-// and carried down: the directives ask the platform nothing. `drawing` is the chain of view names being drawn, which is
-// what stops an include cycle.
+/** Where a body is drawn, resolved once by the render entry: the directives ask the platform nothing. */
+export interface Canvas {
+  /** The box width ceiling. */
+  limit: number;
+  viewsPath: string | string[];
+  /** The views being drawn, which is what stops an include cycle. */
+  drawing: readonly string[];
+  /** The page is an image: containers take `limit`. */
+  inPicture: boolean;
+  /** An aside wears its view's image over its art's cells. */
+  figures?: boolean;
+}
+
 export function renderBody(
   body: string[],
   scope: Scope,
   tables: Tables,
   objectLists: ObjectLists,
-  limit: number,
-  viewsPath: string | string[],
-  drawing: readonly string[] = []
+  canvas: Canvas
 ): string[] {
+  const { limit, viewsPath, inPicture } = canvas;
   const out: string[] = [];
   for (let i = 0; i < body.length; i++) {
     // Deliberately NOT nestable: nothing needs it, and a depth counter would be untested surface. An unclosed @box
@@ -229,11 +243,11 @@ export function renderBody(
         else if (cm) tone = frameTone(scope, cm[1], cm[2]);
         else inner.push(body[i]);
       }
-      const drawn = renderBody(inner, scope, tables, objectLists, limit, viewsPath, drawing);
+      const drawn = renderBody(inner, scope, tables, objectLists, canvas);
       out.push(
         ...(bare
-          ? flowBody(drawn, limit)
-          : frameBox(head, right, drawn, zoneLines(scope, footField), tone, limit))
+          ? flowBody(drawn, limit, inPicture)
+          : frameBox(head, right, drawn, zoneLines(scope, footField), tone, limit, inPicture))
       );
       continue;
     }
@@ -247,14 +261,15 @@ export function renderBody(
       const inner: string[] = [];
       i++;
       for (; i < body.length && !ENDASIDE_RE.test(body[i]); i++) inner.push(body[i]);
-      const art = asideRows(aside[1], viewsPath);
+      const rows = asideRows(aside[1], viewsPath);
+      const art = canvas.figures === true ? figureRows(aside[1], viewsPath, rows) : rows;
       const content = limit - BOX_CHROME;
       // Drawn at the width it will be COMPOSED at: cut to size afterwards, an included view's border breaks mid-row.
       const main = asideMainWidth(art, content);
       out.push(
         ...composeAside(
           art,
-          renderBody(inner, scope, tables, objectLists, main, viewsPath, drawing),
+          renderBody(inner, scope, tables, objectLists, { ...canvas, limit: main }),
           align,
           content
         )
@@ -265,7 +280,7 @@ export function renderBody(
     const use = readsHere(TOP, USE) ? body[i].match(USE_RE) : null;
     const from = use ? use[2].match(FROM_RE) : null;
     if (use && (from != null || use[2].trim() === "")) {
-      const rows = useRows(use[1], from ? from[1] : null, scope, limit, viewsPath, drawing);
+      const rows = useRows(use[1], from ? from[1] : null, scope, canvas);
       if (rows != null) {
         out.push(...rows);
         continue;

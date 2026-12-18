@@ -7,13 +7,18 @@
 import { deferredZoneKeys, slice, type DisplayHost } from "../pipeline.js";
 import { awaitEarlier, recordDelta, sweepStale } from "../platform/stream-state.js";
 import { DEFAULT_STATE_DIR } from "../platform/scratch.js";
-import { composeRole, holdElection, settleRoster } from "../platform/peers.js";
+import { composeRole } from "../platform/fleet.js";
+import { holdElection, settleRoster } from "../platform/peers.js";
 import { journal } from "../platform/journal.js";
-import { drawsAnsi } from "../platform/surface.js";
+import { SURFACE_NONE, SURFACE_PICTURE, surfaceOf } from "../platform/surface.js";
 import { gatherPieces, setComposition, sweepCompose } from "../platform/compose.js";
 import { declaredViews } from "../template/load.js";
 import { parseStdin, readStdin, stringField } from "@tayomi/utils";
 import type { RenderOptions } from "../options.js";
+import { install } from "../platform/platform.js";
+import { nodePlatform } from "../platform/node.js";
+
+install(nodePlatform);
 
 /** The event this edge answers to, spelled once: the envelope names it whether it carries text or a suppression. */
 const EVENT = "MessageDisplay";
@@ -44,10 +49,12 @@ export async function handleMessageDisplay(
   options?: RenderOptions
 ): Promise<string | null> {
   try {
-    // Before the election: a client that cannot read ANSI gets the original text, and no peer is told otherwise.
-    if (!drawsAnsi()) return null;
     if (payload === null || typeof payload !== "object") return null;
     const d = payload as Record<string, unknown>;
+    // Before the election: a client reading neither ANSI nor an image keeps the original text, as does the mod's session.
+    const surface = surfaceOf(process.env, stringField(d, "session_id"));
+    if (surface === SURFACE_NONE) return null;
+    if (surface === SURFACE_PICTURE) options = { ...options, picture: true };
     const id = stringField(d, "message_id") || "nomsg";
     const cwd = stringField(d, "cwd");
     const delta = stringField(d, "delta") ?? ""; // ?? and not ||: an empty delta is a real delta
@@ -137,5 +144,10 @@ export async function runMessageDisplayHook(
   const payload = parseStdin<Record<string, unknown>>(await readStdin());
   if (payload === null) return;
   const envelope = await handleMessageDisplay(payload, host, options);
-  if (envelope !== null) process.stdout.write(envelope);
+  if (envelope !== null) await emit(envelope);
+}
+
+/** Settled once the stream has taken all of it: a pipe takes 64 KB at once, and an exit before then cuts the rest. */
+export function emit(text: string, out: NodeJS.WritableStream = process.stdout): Promise<void> {
+  return new Promise((resolve, reject) => out.write(text, (err) => (err ? reject(err) : resolve())));
 }

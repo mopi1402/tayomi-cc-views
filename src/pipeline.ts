@@ -7,24 +7,27 @@
 import { fenceAt, fenceSpans } from "./carrier/fences.js";
 import { BLOCK_HINT, BLOCK_RE, cutUnclosedBlock } from "./carrier/scan.js";
 import {
-  DECORATOR_HINT,
   cutStreamingDecorated,
+  holdsDecorator,
   decoratedZones,
   renderDecorated,
   zoneSpans,
 } from "./carrier/decorator.js";
 import { CRLF, NL } from "./data/markup.js";
-import { defaultViewsPath, resolvesView } from "./template/load.js";
+import { resolvesView } from "./template/load.js";
+import { platform } from "./platform/platform.js";
 import { renderView } from "./template/render.js";
-import { composeRole, defersView } from "./platform/peers.js";
+import { drawnFor } from "./picture/picture.js";
 import {
+  composeRole,
+  defersView,
   FENCED_ZONE,
   DECORATED_ZONE,
   pieceFor,
   publishPiece,
   publishRaw,
   zoneKey,
-} from "./platform/compose.js";
+} from "./platform/fleet.js";
 import { parseData } from "./template/view-data.js";
 import { holdLeadingBlank, unglueAutolinks } from "./style.js";
 import {
@@ -51,7 +54,7 @@ export function transform(
   // Flattened ONCE at the entry: every matcher anchors on a line boundary, and both carriers failed open on a CR left
   // through. A LONE trailing CR stays, the front half of a CRLF still arriving. viewZones flattens the same at ITS entry.
   const text = full.split(CRLF).join(NL);
-  const dirs = options?.viewsPath ?? defaultViewsPath();
+  const dirs = options?.viewsPath ?? platform().viewsPath();
   const strictView = host?.strict?.view;
   let outcome: Outcome | null = null;
   // Measured on THIS text, before the pass that rewrites it. The decorator measures again on its own input: these
@@ -79,16 +82,17 @@ export function transform(
     try {
       // The host is handed the block PARSED, never its text: the same shape a decorated zone hands over, with lists
       // unsplit since @fields is the template's business.
-      const rendered = holdLeadingBlank(
-        renderView(name, bodyText, dirs, host?.inject?.(name, parseData(bodyText), cwd), options) + "\n"
-      );
+      const injected = host?.inject?.(name, parseData(bodyText), cwd);
+      const drawAt = (o: RenderOptions | undefined): string => renderView(name, bodyText, dirs, injected, o);
+      const rendered = holdLeadingBlank(drawnFor(options, name, drawAt) + "\n");
       if (name === strictView) outcome = okOutcome();
       publishPiece(key, span, rendered);
       return rendered;
     } catch (e) {
       if (name === strictView && host?.strict !== undefined) {
         outcome = failedOutcome(e);
-        const shown = strictLine(host.strict) + "\n"; // never the raw block nor its fences
+        const line = strictLine(host.strict);
+        const shown = drawnFor(options, name, () => line) + "\n"; // never the raw block nor its fences
         publishPiece(key, span, shown);
         return shown;
       }
@@ -147,8 +151,8 @@ function lastStrictIsDecorated(text: string, strictView: string): boolean {
  * The two carriers, and only them. `{{` is deliberately NOT a marker: engaging on one would take the delta from the
  * host to hand back the same text, flattening the markdown the host would have drawn.
  */
-function engaged(full: string): boolean {
-  return full.includes(BLOCK_HINT) || full.includes(DECORATOR_HINT);
+export function engaged(full: string): boolean {
+  return full.includes(BLOCK_HINT) || holdsDecorator(full);
 }
 
 /**

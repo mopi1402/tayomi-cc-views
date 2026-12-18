@@ -6,14 +6,16 @@
 // exactly what wrapLine breaks on, and the language carries no bypass mark. The row survives only because every
 // composed line is built to fit the box already, so the wrapper hands it back whole.
 
+import { FRAME_V } from "../data/glyphs.js";
 import { ALIGN_BOTTOM, ALIGN_TOP, type Align } from "../data/language.js";
+import { COLUMN_MARK } from "../data/marks.js";
 import { R, RESET_MARK, renderTags, tagMark } from "../style.js";
 import { padCell, printedWidth } from "./measure.js";
 import { wrapLine } from "./wrap.js";
 
 export type AsideAlign = Align;
 
-const SEPARATOR = `${tagMark("dim")}│${RESET_MARK}`;
+const SEPARATOR = `${tagMark("dim")}${FRAME_V}${RESET_MARK}`;
 const GUTTER_PAD = "  ";
 
 /** DERIVED: the number a composed line is measured against and the string it is built from are one fact. */
@@ -72,12 +74,14 @@ export function composeAside(
  * trimmed) still puts the separator on the same column as every other row. A blank main line survives, and must: the
  * composed line carries the art and the separator, so the box's blank collapsing has nothing to take.
  */
-function zip(leftRows: string[], rightRows: string[], align: AsideAlign, separator: string): string[] {
+function zip(leftRows: string[], rightRows: string[], align: AsideAlign, separator: string, marked = false): string[] {
+  // A host with no grid to align rows on reads the two columns apart: the mark brackets what stands between them.
+  const mark = marked ? COLUMN_MARK : "";
   const leftWidth = widest(leftRows);
   const height = Math.max(leftRows.length, rightRows.length);
   const left = padColumn(leftRows.map((r) => padCell(r, leftWidth)), height, align, " ".repeat(leftWidth));
   const right = padColumn(rightRows, height, align, "");
-  return left.map((row, i) => `${row}${GUTTER_PAD}${separator}${GUTTER_PAD}${right[i]}`);
+  return left.map((row, i) => `${row}${mark}${GUTTER_PAD}${separator}${GUTTER_PAD}${mark}${right[i]}`);
 }
 
 /** Under this many columns a split side is no column at all, and the two zones stack instead. */
@@ -103,7 +107,7 @@ function attempt(side: Side, width: number, height?: number): string[] | undefin
   }
 }
 
-export function composeSplit(left: Side, right: Side, content: number): string[] {
+export function composeSplit(left: Side, right: Side, content: number, marked = false): string[] {
   const room = content - ASIDE_GUTTER;
   const half = Math.floor(room / 2);
   const stacked = (): string[] => [...left(content), "", ...right(content)];
@@ -130,7 +134,7 @@ export function composeSplit(left: Side, right: Side, content: number): string[]
   };
   if (l.length > r.length) l = shorter(left, leftWidth, l, r.length);
   else if (r.length > l.length) r = shorter(right, rightWidth, r, l.length);
-  return zip(l.map((row) => row + R), r, ALIGN_TOP, renderTags(SEPARATOR));
+  return zip(l.map((row) => row + R), r, ALIGN_TOP, renderTags(SEPARATOR), marked);
 }
 
 /** What a float drew: its rows, and how many of the units handed to it went into the column beside the figure. */
@@ -142,12 +146,14 @@ export interface Flow {
 /**
  * A figure, and the units written after it flowed into the column at its right while they fit under its height, each
  * WHOLE or not at all, in order: the first that does not fit ends the flow. Undefined where the figure leaves the column
- * under ASIDE_MIN_MAIN, and the figure then draws alone.
+ * under its floor, and the figure then draws alone.
  */
-export function composeFlow(figure: Side, units: Side[], content: number): Flow | undefined {
+export function composeFlow(figure: Side, units: Side[], content: number, marked = false): Flow | undefined {
   const room = content - ASIDE_GUTTER;
-  const fig = attempt(figure, room - ASIDE_MIN_MAIN);
-  if (fig === undefined || widest(fig) > room - ASIDE_MIN_MAIN) return undefined;
+  // A host laying the columns out has the room a terminal's row lacks: its column goes down to a split's side.
+  const floor = marked ? SPLIT_MIN_SIDE : ASIDE_MIN_MAIN;
+  const fig = attempt(figure, room - floor);
+  if (fig === undefined || widest(fig) > room - floor) return undefined;
   const width = room - widest(fig);
   const column: string[] = [];
   let taken = 0;
@@ -159,5 +165,5 @@ export function composeFlow(figure: Side, units: Side[], content: number): Flow 
     column.push(...gap, ...rows);
     taken++;
   }
-  return { rows: zip(fig.map((row) => row + R), column, ALIGN_TOP, renderTags(SEPARATOR)), taken };
+  return { rows: zip(fig.map((row) => row + R), column, ALIGN_TOP, renderTags(SEPARATOR), marked), taken };
 }

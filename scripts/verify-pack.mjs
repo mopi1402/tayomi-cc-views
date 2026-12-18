@@ -19,6 +19,10 @@ const fail = (msg) => {
 const VERSION_FLAG = "--version";
 /** A bin that reached for stdin instead of answering would otherwise hang this script forever. */
 const ASK_MS = 20_000;
+const ENTRYPOINT_ENV = "CLAUDE_CODE_ENTRYPOINT";
+/** What a pipe takes in one go on macOS: a bin exiting before the rest is taken leaves this much and no more. */
+const PIPE_CHUNK = 64 * 1024;
+const MAX_OUT = 16 * 1024 * 1024;
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "cc-views-verify-"));
 try {
@@ -126,6 +130,8 @@ try {
   // 3b. The PUBLIC API, by package name. The only step going through `exports`: every other resolves a path, so a
   // broken entry leaves them green while an adopter's own import throws.
   //
+  // The mod's entry rides the same step, and so does the mod built whole, which a host lays beside its hooks module.
+  //
   // `viewZones` is asked for BY VALUE and not merely imported: it is what a host's gate reads a message with, it is
   // reached from another process entirely, and nothing else in this script would notice it falling out of the barrel.
   const api = spawnSync(
@@ -134,8 +140,14 @@ try {
       "--input-type=module",
       "-e",
       `import { renderView, viewZones } from "${pkg.name}";` +
+        `import { nativeViews } from "${pkg.name}/mod";` +
+        `import measure from "${pkg.name}/mod/measure";` +
+        `import { nativeViews as built } from "${pkg.name}/mod/bundle/cc-views.mjs";` +
+        `import builtMeasure from "${pkg.name}/mod/bundle/cc-views-measure.js";` +
         `if (typeof renderView !== "function") process.exit(2);` +
-        `const zones = viewZones("@{view:banner}\\n> [!WARNING]\\n> packed\\n\\n");` +
+        `if (typeof nativeViews !== "function" || typeof measure !== "function") process.exit(4);` +
+        `if (typeof built !== "function" || typeof builtMeasure !== "function") process.exit(5);` +
+        `const zones = viewZones("[view:banner]: #\\n> [!WARNING]\\n> packed\\n\\n");` +
         `if (zones.length !== 1 || zones[0].view !== "banner" || zones[0].data.content !== "packed") process.exit(3);`,
     ],
     { cwd: proj, encoding: "utf8" }
@@ -164,7 +176,7 @@ try {
   // would have hidden the drop; adding a wide one proves the art actually composes.
   const WIDE = 110;
   const NARROW = 74;
-  const render = (columns, text = block, id = String(columns)) => {
+  const render = (columns, text = block, id = String(columns), client = {}) => {
     const payload = JSON.stringify({
       message_id: `verify-pack-${id}`,
       index: 0,
@@ -175,10 +187,13 @@ try {
     const env = { ...process.env, CC_VIEWS_WIDTH: String(columns) };
     delete env.CLAUDE_PLUGIN_ROOT; // the adopter case: no plugin root anywhere
     delete env.CC_VIEWS_PATH;
+    // A terminal unless the case names its client: run from Claude Desktop, this harness would otherwise draw pictures.
+    delete env[ENTRYPOINT_ENV];
+    Object.assign(env, client);
     // A register of the pack's OWN: on the machine's real one a newer engine would outrank this bin and defer every
     // view. Alone on its register it wins everything unopposed, and the election stays plugged in end to end.
     env.CC_VIEWS_ENGINES_DIR = path.join(work, "engines");
-    const run = spawnSync("node", [bin], { input: payload, cwd: proj, env, encoding: "utf8" });
+    const run = spawnSync("node", [bin], { input: payload, cwd: proj, env, encoding: "utf8", maxBuffer: MAX_OUT });
     if (run.status !== 0) fail(`the installed bin exited ${run.status} at ${columns}: ${run.stderr}`);
     let shown;
     try {
@@ -245,7 +260,7 @@ try {
       if (ch < " " && !ON_SCREEN_C0.has(ch)) fail(`a control mark reached the screen (${id})`);
     }
     const shown = drawn.replace(ANSI_RE, "");
-    if (shown.includes("@{view:")) fail(`the decorator line reached the screen (${id})`);
+    if (shown.includes("[view:")) fail(`the decorator line reached the screen (${id})`);
     if (shown.includes(">")) fail(`the quote's markup reached the screen (${id})`);
     if (!shown.includes(WARNING_WORD)) fail(`the packaged kinds table did not answer (${id})`);
     if (!shown.includes(SHOWN_BODY)) fail(`the band lost its content (${id})`);
@@ -257,7 +272,7 @@ try {
     }
     return shown.trim();
   };
-  const quoted = bandOf(`@{view:banner}\n> [!WARNING]\n> ${BODY}\n\n`, "quote");
+  const quoted = bandOf(`[view:banner]: #\n> [!WARNING]\n> ${BODY}\n\n`, "quote");
   const fenced = bandOf(
     ["```view:banner", "type: warning", `content: ${BODY}`, "```", ""].join("\n"),
     "fence"
@@ -266,7 +281,13 @@ try {
   if (quoted !== fenced) fail("the quote and the fenced block drew two different bands");
   if (quoted.split("\n").length !== 1) fail("the band did not stay one line");
 
-  // 8. The OTHER bin, through the shim an adopter actually types. `dict` is the one
+  // 8. Claude Desktop draws the same welcome as ONE image, far past what a pipe takes at once: the bin has to wait for
+  // stdout to take all of it before exiting, or the envelope arrives cut and the client shows the raw text.
+  const picture = render(NARROW, block, "desktop", { [ENTRYPOINT_ENV]: "claude-desktop" });
+  if (!picture.includes("](data:image/svg+xml;base64,")) fail("Claude Desktop got no image");
+  if (picture.length <= PIPE_CHUNK) fail("the image no longer outgrows a pipe, so this step proves nothing");
+
+  // 9. The OTHER bin, through the shim an adopter actually types. `dict` is the one
   // command that makes the whole install answer at once: the binary shipped and is
   // executable, the `bin` mapping resolved, and the engine resolved its own bundled
   // views from inside node_modules with no plugin root and no CC_VIEWS_PATH to help it.
@@ -308,7 +329,7 @@ try {
 
   console.log(wide);
   console.log(narrow);
-  console.log(render(NARROW, `@{view:banner}\n> [!WARNING]\n> ${BODY}\n\n`, "show"));
+  console.log(render(NARROW, `[view:banner]: #\n> [!WARNING]\n> ${BODY}\n\n`, "show"));
   console.log(`verify-pack: PASS (${tgzName}, installed and rendered at ${WIDE} and ${NARROW})`);
 } finally {
   fs.rmSync(work, { recursive: true, force: true });

@@ -17,13 +17,14 @@ import {
   ASIDE_VIEW,
 } from "../data/language.js";
 import { DIAGRAM_INFO, FENCE, MARKDOWN_INFO, NL } from "../data/markup.js";
-import { renderBody } from "./directives.js";
-import { loadTemplate, viewsDir } from "./load.js";
-import { maxBoxWidth } from "../platform/tty-width.js";
-import { renderDiagram } from "../diagram.js";
+import { figureRows, renderBody } from "./directives.js";
+import { loadTemplate } from "./load.js";
+import { platform } from "../platform/platform.js";
+import { drawingRows, laysPicture } from "../picture/picture.js";
+import { DARK_BACKGROUND, LIGHT_BACKGROUND, type Background } from "../diagram/draw.js";
 import { drawMarkdown } from "../markdown.js";
 import { inertData, namedFields, readData } from "./view-data.js";
-import type { RenderOptions } from "../options.js";
+import type { DrawOptions, RenderOptions } from "../options.js";
 
 /** What a CARRIER learned about one zone, beyond the view's name and its data. Both OPTIONAL, both fail open. */
 export interface Dressing {
@@ -67,7 +68,7 @@ export function renderColumn(
   data: Scope | string,
   dir: string | string[],
   injected: Scope | undefined,
-  options: RenderOptions | undefined,
+  options: DrawOptions | undefined,
   dressing: Dressing | undefined,
   column: Column
 ): string {
@@ -78,7 +79,7 @@ export function renderColumn(
 export function renderView(
   name: string,
   data: Scope | string,
-  dir: string | string[] = viewsDir(),
+  dir: string | string[] = platform().viewsDir(),
   injected?: Scope,
   options?: RenderOptions,
   dressing?: Dressing
@@ -89,9 +90,9 @@ export function renderView(
 export function traceView(
   name: string,
   data: Scope | string,
-  dir: string | string[] = viewsDir(),
+  dir: string | string[] = platform().viewsDir(),
   injected?: Scope,
-  options?: RenderOptions,
+  options?: DrawOptions,
   dressing?: Dressing,
   column?: Column
 ): Traced {
@@ -101,7 +102,7 @@ export function traceView(
     loadTemplate(name, dir, dressing?.type);
   // Resolved here rather than at the render below, because a DIAGRAM body is drawn to a width and that happens on the
   // way in. The layers under this one still receive it as a value and never probe for it.
-  const limit = column?.width ?? maxBoxWidth(options);
+  const limit = column?.width ?? platform().width(options);
   // The FORM refuses before any field is read: a payload shape arrived (only a decorator says which), and it must be
   // the ONE this template accepts. Deciding on field names instead was the leak: a table whose first cell spelt
   // `content` fed a view that only ever promised to take a quote. A template expecting NO shape polices none: it
@@ -139,25 +140,21 @@ export function traceView(
     const flow = scope[FIELD_CONTENT].split(NL).filter((l) => l !== "");
     scope = { ...scope, [FIELD_FLOW]: flow.join(" ") };
   }
+  let onLight: Scope | undefined;
   if (diagram) {
     // The source arrived RAW (the carrier styles nothing bound for a renderer), and the DRAWING is what gets
     // neutralised: `A{{hexagon}}` is valid diagram source, so the glyphs coming back must reach the template as text
     // a MESSAGE wrote. A renderer absent or refusing THROWS, and the caller's fail-open turns that into the fence
     // shown as written. Spread, never assigned in place: `scope` may still BE the caller's own object.
-    scope = {
-      ...scope,
-      [FIELD_CONTENT]: inert(
-        renderDiagram(
-          String(scope[FIELD_CONTENT] ?? ""),
-          limit,
-          options?.stateDir,
-          undefined,
-          undefined,
-          column?.height,
-          column !== undefined
-        )
-      ),
-    };
+    const renderDiagram = platform().diagram;
+    if (renderDiagram === undefined) throw new Error(`view ${name}: no diagram renderer on this platform`);
+    const source = String(scope[FIELD_CONTENT] ?? "");
+    const drawnFor = (side?: Background): string =>
+      inert(renderDiagram(source, limit, options?.stateDir, undefined, undefined, column?.height, column !== undefined, side));
+    // A page that may be on either side is handed both drawings, and shows the one for its own.
+    const sides = laysPicture(options);
+    scope = { ...scope, [FIELD_CONTENT]: drawnFor(sides ? DARK_BACKGROUND : undefined) };
+    if (sides) onLight = { [FIELD_CONTENT]: drawnFor(LIGHT_BACKGROUND) };
   }
   if (markdown) {
     // Raw like the diagram's, and drawn to the same width: the drawing neutralises the message text before it styles.
@@ -165,7 +162,7 @@ export function traceView(
   }
   // "Raw over hollow", first two readings (.tayomi/specs/fix/carrier-guards.md). Whether DATA arrived, never whether
   // the template printed: a view drawing literal furniture always puts ink on screen. A template spending no slot is
-  // STATIC and renders on empty data, which keeps `@{view:welcome}` a health check. The carrier's KIND counts as data,
+  // STATIC and renders on empty data, which keeps `[view:welcome]: #` a health check. The carrier's KIND counts as data,
   // because it becomes a field below and a template may spend it alone.
   if (Object.keys(scope).length === 0 && dressing?.type == null) {
     if (typeof data === "string" && data.trim() !== "") {
@@ -186,13 +183,26 @@ export function traceView(
   full.__read = read;
   let out: string[];
   try {
-    out = renderBody(body, full, tables, objectLists, limit, dir);
+    const bodyOf = (fields: Scope): string[] =>
+      renderBody(body, fields, tables, objectLists, {
+        limit,
+        viewsPath: dir,
+        drawing: [],
+        inPicture: options?.inPicture === true,
+        figures: options?.withFigures === true,
+      });
+    out = bodyOf(full);
     // A template declaring no container passes no wrapper, so the fold happens here or nowhere. A stacked cell has to
     // be dealt or its rows print side by side, and a line holding COLUMNS has to be folded even when nothing stacked:
     // its overflow is the tail, which is measured by nothing and therefore bounded by nothing. Left to the terminal,
     // that tail comes back at column ZERO, under the label column and past the bar. Only a line carrying neither still
     // flows at the terminal's own hand, having no column for it to land in the wrong one.
     out = out.flatMap((l) => (holdsCells(l) ? wrapLine(l, limit) : [l]));
+    // A view shipping an image IS that image on a picture, as it is beside an @aside.
+    if (options?.withFigures === true) out = figureRows(name, dir, out);
+    // A diagram is rows that must touch, which a surface laying text out in lines never grants: one image instead.
+    const rowsOf = (rows: string[]): string[] => rows.join(NL).split(NL);
+    if (onLight !== undefined) out = drawingRows(rowsOf(out), rowsOf(bodyOf({ ...full, ...onLight })));
   } finally {
     // Both are the ENGINE's and `full` may BE the caller's own object, so neither is left on it: a second render of the
     // same data would count `__read` among the fields that ARRIVED, and a stale width hands the next view its

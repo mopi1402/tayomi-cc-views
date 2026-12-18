@@ -49,6 +49,40 @@ export const CELL_MARK = control(8);
 /** Between two rows of such a cell. */
 export const STACK_MARK = control(14);
 
+/** Brackets a FIGURE: an image a picture lays over blank cells, from the row it opens on. */
+export const FIGURE_MARK = control(15);
+const FIGURE_SEP = " ";
+
+/** An image, in cells of the engine's grid, from the line its figure opens on and the column it opens at. */
+export interface Figure {
+  cols: number;
+  rows: number;
+  uri: string;
+}
+
+export const figureOf = ({ cols, rows, uri }: Figure): string =>
+  `${FIGURE_MARK}${cols}${FIGURE_SEP}${rows}${FIGURE_SEP}${uri}${FIGURE_MARK}`;
+
+// eslint-disable-next-line security/detect-non-literal-regexp
+export const FIGURE_RE = new RegExp(
+  `${FIGURE_MARK}(\\d+)${FIGURE_SEP}(\\d+)${FIGURE_SEP}([^${FIGURE_MARK}]*)${FIGURE_MARK}`,
+  "g"
+);
+
+export const figureAt = (m: RegExpMatchArray): Figure => ({ cols: Number(m[1]), rows: Number(m[2]), uri: m[3] });
+
+/** Brackets the index of a zone a host lays out with elements of its own, standing in the message for the zone. */
+export const ZONE_MARK = control(16);
+
+export const zoneToken = (index: number): string => `${ZONE_MARK}${index}${ZONE_MARK}`;
+
+/** Splits a message on its zone tokens, each index captured between the text around it. */
+// eslint-disable-next-line security/detect-non-literal-regexp
+export const ZONE_SPLIT = new RegExp(`${ZONE_MARK}(\\d+)${ZONE_MARK}`);
+
+/** Brackets the gutter between two columns of a row, for a host that lays the columns out with elements of its own. */
+export const COLUMN_MARK = control(17);
+
 export const CONTROL_MARKS: readonly string[] = [
   RULE_MARK,
   HANG_MARK,
@@ -59,6 +93,9 @@ export const CONTROL_MARKS: readonly string[] = [
   TAIL_MARK,
   CELL_MARK,
   STACK_MARK,
+  FIGURE_MARK,
+  ZONE_MARK,
+  COLUMN_MARK,
 ];
 
 /**

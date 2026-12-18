@@ -11,8 +11,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BLOCK_HINT, DECORATOR_CLOSE, DECORATOR_HINT, FENCE, VIEW_EXT } from "./data/markup.js";
+import { PICTURE_URI } from "./picture/picture.js";
 import { slice, transform, type DisplayHost } from "./pipeline.js";
-import { setDeferred } from "./platform/peers.js";
+import { setDeferred } from "./platform/fleet.js";
 import { ANSI_RE, AUTOLINK_MARK, tagMark, inertListOpeners } from "./style.js";
 
 const NAME = "probe";
@@ -310,6 +311,31 @@ describe("the strict view, whichever carrier drew it", () => {
     render(msg, reporting(seen), true);
     expect(seen[0]).toBe(false);
     expect(String(seen[1])).toContain(STRICT);
+  });
+
+  it("hands a host laying its zones out the line in the zone's place, whichever way the zone failed", () => {
+    const LAID = "laid";
+    const decorator = `${DECORATOR_HINT}${STRICT}${DECORATOR_CLOSE}`;
+    const failing = [
+      block(STRICT, "not the data format"),
+      // A quote where the view reads `said`, then a table with no delimiter row: refused by the render, then by the carrier.
+      [decorator, "> a band, and no field", ""].join("\n"),
+      [decorator, "| said | it works |", ""].join("\n"),
+    ];
+    for (const msg of failing) {
+      const laid: string[] = [];
+      const lay = (zone: string): string => (laid.push(zone), LAID);
+      const out = transform(msg, reporting([]), true, undefined, { ...options, lay });
+      expect(laid.map(plain), msg).toEqual([FAILED]);
+      expect(out, msg).toContain(LAID);
+      expect(out, msg).not.toContain(FAILED);
+    }
+  });
+
+  it("leaves a client showing no ANSI the line as an image, like any zone", () => {
+    const out = transform(block(STRICT, "not the data format"), reporting([]), true, undefined, { ...options, picture: true });
+    expect(out).toContain(PICTURE_URI);
+    expect(plain(out)).toBe(out);
   });
 
   it("hands inject the same field bytes on either carrier", () => {

@@ -20,6 +20,7 @@ import {
 } from "./aside.js";
 import { BOX_CHROME } from "./box.js";
 import { printedWidth } from "./measure.js";
+import { COLUMN_MARK } from "../data/marks.js";
 
 // Raw ANSI art: a colour sequence, then cells whose TRANSPARENT pixels are spaces. Those spaces are what the wrapper
 // breaks on and the language has no bypass mark, so a row reaching the screen whole is a claim about the composition
@@ -289,6 +290,14 @@ describe("two zones split side by side", () => {
   const CONTENT = 100;
   const ROOM = CONTENT - ASIDE_GUTTER;
 
+  it("brackets each row's gutter with the column mark where its host lays the columns out itself, and nowhere else", () => {
+    const sides = [drawing(10, 2, "D"), drawing(30, 2, "p")] as const;
+    const marked = composeSplit(...sides, CONTENT, true);
+    const parts = marked.map((row) => row.replace(ANSI_RE, "").split(COLUMN_MARK));
+    expect(parts.map((row) => row.map((part) => part.trim()))).toEqual(new Array(2).fill(["D".repeat(10), SEPARATOR, "p".repeat(30)]));
+    expect(composeSplit(...sides, CONTENT).join("")).not.toContain(COLUMN_MARK);
+  });
+
   it("keeps each side at what it wants when both fit, the separator on one column down the rows", () => {
     const narrow = 10;
     // Even heights, so no side is asked again and what is measured is the widths alone.
@@ -342,6 +351,12 @@ describe("a figure with what follows it flowed beside", () => {
   const SEPARATOR = "│";
   const right = (row: string): string => row.replace(ANSI_RE, "").split(SEPARATOR)[1].trim();
 
+  it("brackets each row's gutter with the column mark where its host lays the columns out itself", () => {
+    const flow = composeFlow(figure(), [unit(2, "a")], CONTENT, true)!;
+    expect(flow.rows.every((row) => row.split(COLUMN_MARK).length === 3)).toBe(true);
+    expect(composeFlow(figure(), [unit(2, "a")], CONTENT)!.rows.join("")).not.toContain(COLUMN_MARK);
+  });
+
   it("takes each unit WHOLE while it fits under the figure, a blank between two, and stops at the first that does not", () => {
     // 2 rows, then a blank and 2 more: 5. The third would need 8.
     const flow = composeFlow(figure(), [unit(2, "a"), unit(2, "b"), unit(1, "c")], CONTENT)!;
@@ -365,5 +380,10 @@ describe("a figure with what follows it flowed beside", () => {
 
   it("draws nothing beside a figure that leaves the column under its floor", () => {
     expect(composeFlow(figure(ROOM - ASIDE_MIN_MAIN + 1), [unit(1, "a")], CONTENT)).toBeUndefined();
+  });
+
+  it("holds a column down to a split's side for a host laying the columns out, and nothing under it", () => {
+    expect(composeFlow(figure(ROOM - SPLIT_MIN_SIDE), [unit(1, "a")], CONTENT, true)?.taken).toBe(1);
+    expect(composeFlow(figure(ROOM - SPLIT_MIN_SIDE + 1), [unit(1, "a")], CONTENT, true)).toBeUndefined();
   });
 });

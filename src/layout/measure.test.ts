@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from "vitest";
 import { CODE_TICK, FENCE } from "../data/markup.js";
+import { figureOf } from "../data/marks.js";
 import { RESET_MARK, RESUME_MARK, SPAN_MARK, isTag, spanOpen, tagMark } from "../style.js";
 import { HANG_MARK, RULE_MARK } from "./marks.js";
 import { longestKey, padCell, printedText, printedWidth } from "./measure.js";
@@ -64,6 +65,11 @@ describe("printedWidth", () => {
     expect(printedWidth(`${tagMark(KNOWN)}text${RESUME_MARK}`)).toBe("text".length);
     // And a whole span costs its TEXT, which is the number every column is padded to.
     expect(printedWidth(`x ${spanOpen(KNOWN)}in${RESUME_MARK} y`)).toBe("x in y".length);
+  });
+
+  it("charges nothing for a figure, whose cells the line already holds as blanks", () => {
+    const figure = figureOf({ cols: 2, rows: 1, uri: "data:image/png;base64,AAAA" });
+    expect(printedWidth(`a${figure}  b`)).toBe("a  b".length);
   });
 
   it("counts a wide glyph as the two columns it draws", () => {

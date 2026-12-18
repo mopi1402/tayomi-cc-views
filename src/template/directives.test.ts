@@ -31,10 +31,11 @@ import {
   USE,
 } from "../data/language.js";
 import { VIEW_EXT } from "../data/markup.js";
+import { FIGURE_RE, figureAt } from "../data/marks.js";
 import { CELL_MARK, HANG_MARK, RULE_MARK, STACK_MARK } from "../layout/marks.js";
 import { printedWidth } from "../layout/measure.js";
 import { fillTone, renderTags, tagMark } from "../style.js";
-import { renderBody } from "./directives.js";
+import { renderBody, type Canvas } from "./directives.js";
 import { TEXT_TABLE, type Scope, type Tables } from "../scope.js";
 
 const LIMIT = 60;
@@ -50,6 +51,8 @@ const ref = (name: string): string => "${" + name + "}";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-views-directives-"));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+/** A terminal's page: drawn to its content, never as a picture. */
+const CANVAS: Canvas = { limit: LIMIT, viewsPath: dir, drawing: [], inPicture: false };
 const view = (name: string, body: string): string => {
   fs.writeFileSync(path.join(dir, name + VIEW_EXT), body);
   return name;
@@ -60,7 +63,7 @@ const render = (
   scope: Scope = {},
   tables: Tables = NO_TABLES,
   lists: Record<string, string[]> = NO_LISTS
-): string[] => renderBody(body, scope, tables, lists, LIMIT, dir);
+): string[] => renderBody(body, scope, tables, lists, CANVAS);
 
 const text = (body: string[], scope: Scope = {}): string => render(body, scope).join("\n");
 
@@ -458,6 +461,38 @@ describe("@aside", () => {
 
   it("yields no column when the named view resolves nowhere, never losing the flow", () => {
     expect(text([`${ASIDE} no_such_view`, FLOW, ENDASIDE])).toContain(FLOW);
+  });
+
+  describe("drawn where its view's image is shown", () => {
+    const ROWS = ["  /\\", " /  \\"];
+    const PICTURED = view("pictured", ROWS.join("\n"));
+    /** Spelled as an author names the file beside the view. */
+    const PNG = Buffer.from("not really a png");
+    fs.writeFileSync(path.join(dir, `${PICTURED}.png`), PNG);
+    const URI = `data:image/png;base64,${PNG.toString("base64")}`;
+    const region = [`${ASIDE} ${PICTURED}`, FLOW, ENDASIDE];
+    const figured = (body: string[]): string[] => renderBody(body, {}, NO_TABLES, NO_LISTS, { ...CANVAS, figures: true });
+
+    it("lays the view's image over blank cells the size of its art", () => {
+      const out = figured(region).join("\n");
+      const figures = [...out.matchAll(FIGURE_RE)].map(figureAt);
+      expect(figures).toEqual([{ cols: Math.max(...ROWS.map(printedWidth)), rows: ROWS.length, uri: URI }]);
+      expect(out).not.toContain(ROWS[0].trim());
+      expect(out).toContain(FLOW);
+    });
+
+    it("keeps every line the width the art gave it", () => {
+      expect(figured(region).map(printedWidth)).toEqual(render(region).map(printedWidth));
+    });
+
+    it("still draws the art in a terminal", () => {
+      expect(text(region)).toContain(ROWS[0].trim());
+      expect(text(region)).not.toMatch(FIGURE_RE);
+    });
+
+    it("draws the art of a view that ships no image", () => {
+      expect(figured([`${ASIDE} ${ART}`, FLOW, ENDASIDE]).join("\n")).toContain("/\\");
+    });
   });
 });
 

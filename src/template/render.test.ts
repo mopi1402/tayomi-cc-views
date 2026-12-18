@@ -11,12 +11,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { VIEW_EXT } from "../data/markup.js";
-import { hasControlMark } from "../data/marks.js";
+import { FIGURE_MARK, FIGURE_RE, figureAt, hasControlMark } from "../data/marks.js";
 import { printedWidth } from "../layout/measure.js";
-import { ANSI_RE, renderTags, tagMark } from "../style.js";
+import { ANSI_RE, R, ansi256, renderTags, tagMark } from "../style.js";
 import { renderColumn, renderView, traceView } from "./render.js";
 import { parseTemplate } from "./parse.js";
-import { diagramCachePath } from "../diagram.js";
+import { diagramCachePath, requestedPaint } from "../diagram/node.js";
+import { LIGHT_BACKGROUND, type Paint } from "../diagram/draw.js";
+import { PICTURE_URI } from "../picture/picture.js";
+import { readSgr } from "../picture/ink.js";
 import { maxBoxWidth } from "../platform/tty-width.js";
 import * as LANG from "../data/language.js";
 
@@ -542,10 +545,14 @@ describe("a diagram template", () => {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-views-render-diagram-"));
   afterAll(() => fs.rmSync(stateDir, { recursive: true, force: true }));
   const drawOptions = { ...options, stateDir };
+  const LIGHT_INK = 79;
+  const light: Paint = { ...requestedPaint({}), background: LIGHT_BACKGROUND };
+  /** Both sides of the drawing, the light one in an ink of its own. */
   const seed = (): void => {
     const file = diagramCachePath(SOURCE, maxBoxWidth(drawOptions), stateDir);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, DRAWN);
+    fs.writeFileSync(diagramCachePath(SOURCE, maxBoxWidth(drawOptions), stateDir, light), `${ansi256(LIGHT_INK)}${DRAWN}${R}`);
   };
   const draw = (data: object | string, dressing?: object): string =>
     renderView(NAME, data as never, [dir], undefined, drawOptions, dressing as never);
@@ -555,6 +562,26 @@ describe("a diagram template", () => {
     view(DIAGRAM_BODY);
     const out = plain(draw({ content: SOURCE }, { payload: LANG.PAYLOAD_FENCE }));
     expect(out).toContain(DRAWN);
+  });
+
+  it("is one image over its cells where a host lays a picture's surface out, whose lines would not touch", () => {
+    seed();
+    view(DIAGRAM_BODY);
+    const lay = (zone: string): string => zone;
+    const drawn = (picture: boolean): string =>
+      renderView(NAME, { content: SOURCE } as never, [dir], undefined, { ...drawOptions, lay, picture }, { payload: LANG.PAYLOAD_FENCE } as never);
+    expect(drawn(true)).toContain(FIGURE_MARK);
+    expect(plain(drawn(true))).not.toContain(DRAWN);
+    expect(drawn(false)).not.toContain(FIGURE_MARK);
+  });
+
+  it("holds the drawing painted for a light page too, where a host lays a picture's surface out", () => {
+    seed();
+    view(DIAGRAM_BODY);
+    const lay = (zone: string): string => zone;
+    const drawn = renderView(NAME, { content: SOURCE } as never, [dir], undefined, { ...drawOptions, lay, picture: true }, { payload: LANG.PAYLOAD_FENCE } as never);
+    const [figure] = [...drawn.matchAll(FIGURE_RE)].map(figureAt);
+    expect(atob(figure.uri.slice(PICTURE_URI.length))).toContain(String(readSgr({}, ansi256(LIGHT_INK)).fg));
   });
 
   it("refuses the flat data format: string data is the fenced block, and a diagram has no fields", () => {
@@ -585,5 +612,28 @@ describe("a view drawn inside a column", () => {
   it("refuses the split view as a payload's view: its zones are laid out by the carrier that read them", () => {
     view("${content}", LANG.SPLIT_VIEW);
     expect(() => renderView(LANG.SPLIT_VIEW, { content: "x" }, [dir], undefined, options)).toThrow(LANG.SPLIT_VIEW);
+  });
+});
+
+describe("a view that ships an image", () => {
+  const PICTURED = "pictured";
+  const ROWS = ["  /\\", " /  \\"];
+  /** Spelled as an author names the file beside the view. */
+  const PNG = Buffer.from("not really a png");
+  const URI = `data:image/png;base64,${PNG.toString("base64")}`;
+  view(ROWS.join("\n"), PICTURED);
+  fs.writeFileSync(path.join(dir, `${PICTURED}.png`), PNG);
+  const draw = (withFigures: boolean): string => traceView(PICTURED, {}, [dir], undefined, { ...options, withFigures }).out;
+
+  it("is that image where the surface shows it, on the cells its art takes", () => {
+    const out = draw(true);
+    const figures = [...out.matchAll(FIGURE_RE)].map(figureAt);
+    expect(figures).toEqual([{ cols: Math.max(...ROWS.map(printedWidth)), rows: ROWS.length, uri: URI }]);
+    expect(out).not.toContain(ROWS[0].trim());
+  });
+
+  it("still draws its art in a terminal", () => {
+    expect(draw(false)).toContain(ROWS[0].trim());
+    expect(draw(false)).not.toMatch(FIGURE_RE);
   });
 });

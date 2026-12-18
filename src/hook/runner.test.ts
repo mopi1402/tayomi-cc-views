@@ -6,23 +6,18 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { handleMessageDisplay, type MessageContext } from "./runner.js";
+import { Writable } from "node:stream";
+import { emit, handleMessageDisplay, type MessageContext } from "./runner.js";
 import { readEarlier } from "../platform/stream-state.js";
 import { ENTRYPOINT_ENV } from "../platform/surface.js";
+import { MOD_ENV } from "../data/markup.js";
+import { DECORATED_ZONE, FENCED_ZONE, zoneKey, type Piece } from "../platform/fleet.js";
 import { COMPOSE_PROTOCOL, announce, peers, peersDir } from "../platform/peers.js";
-import {
-  DECORATED_ZONE,
-  FENCED_ZONE,
-  composeMessageDir,
-  piecePath,
-  rawVerdictPath,
-  zoneKey,
-  type Piece,
-} from "../platform/compose.js";
+import { composeMessageDir, piecePath, rawVerdictPath } from "../platform/compose.js";
 import { ANSI_RE } from "../style.js";
 import { ENGINE_VERSION } from "../data/engine.js";
 import { BOX, EACH, END, ENDBOX, HEAD } from "../data/language.js";
-import { DECORATOR_HINT, ENGINES_DIR_ENV, SCRATCH_DIR, VIEW_EXT } from "../data/markup.js";
+import { DECORATOR_CLOSE, DECORATOR_HINT, ENGINES_DIR_ENV, SCRATCH_DIR, VIEW_EXT } from "../data/markup.js";
 
 const VIEW = [
   BOX,
@@ -98,10 +93,30 @@ describe("handleMessageDisplay", () => {
     expect(shown(out)).toContain("- carried");
   });
 
-  it("answers NOTHING under the desktop app, so a zone reaches it as the model wrote it", async () => {
+  it("draws a zone as one image under the desktop app, with no escape anywhere", async () => {
     vi.stubEnv(ENTRYPOINT_ENV, "claude-desktop");
     const out = await handleMessageDisplay(payload(msg(), 0, "```view:note\nnote:\n- x\n```", true), undefined, options);
-    expect(out).toBeNull();
+    expect(shown(out)).toMatch(/^\| !\[note\]\(data:image\/svg\+xml;base64,/m);
+    expect(shown(out)).not.toMatch(ANSI_RE);
+  });
+
+  it.each(["claude-desktop-3p", "local-agent"])(
+    "answers NOTHING under a desktop entrypoint never measured (%s), so a zone reaches it as written",
+    async (entrypoint) => {
+      vi.stubEnv(ENTRYPOINT_ENV, entrypoint);
+      const out = await handleMessageDisplay(payload(msg(), 0, "```view:note\nnote:\n- x\n```", true), undefined, options);
+      expect(out).toBeNull();
+    }
+  );
+
+  it("answers NOTHING in the session the mod draws, and still draws a session nested in it", async () => {
+    const [SESSION, NESTED] = ["s1", "s2"];
+    vi.stubEnv(ENTRYPOINT_ENV, "cli");
+    vi.stubEnv(MOD_ENV, SESSION);
+    const block = "```view:note\nnote:\n- x\n```";
+    expect(await handleMessageDisplay({ ...payload(msg(), 0, block, true), session_id: SESSION }, undefined, options)).toBeNull();
+    const nested = await handleMessageDisplay({ ...payload(msg(), 0, block, true), session_id: NESTED }, undefined, options);
+    expect(shown(nested)).toContain("NOTE");
   });
 
   it("still draws in the terminal", async () => {
@@ -123,7 +138,7 @@ describe("handleMessageDisplay", () => {
     const id = msg();
     // Index 0 never lands. Handed back to the host this delta printed raw and STAYED, zone opening included
     // (measured 2026-08-11): rendered alone, the engine's own withholding cuts the open zone and keeps the prose.
-    const deco = `${DECORATOR_HINT}note}`;
+    const deco = `${DECORATOR_HINT}note${DECORATOR_CLOSE}`;
     const row = "| a | b |";
     const out = await handleMessageDisplay(
       payload(id, 1, `prose kept\n${deco}\n${row}\n`),
@@ -322,5 +337,32 @@ describe("when the whole fleet speaks the composition protocol", () => {
     expect(out).toContain("NOTE");
     expect(out).not.toContain(theirs);
     expect(out).not.toContain("| still |");
+  });
+});
+
+describe("emit", () => {
+  it("settles only once the stream has taken the whole text, so an exit after it cuts nothing", async () => {
+    let taken = "";
+    let finish = (): void => undefined;
+    const slow = new Writable({
+      write(chunk: Buffer, _enc, done) {
+        taken += chunk.toString();
+        finish = done;
+      },
+    });
+    let settled = false;
+    const sent = emit("envelope", slow).then(() => (settled = true));
+    await new Promise((r) => setImmediate(r));
+    expect(taken).toBe("envelope");
+    expect(settled).toBe(false);
+    finish();
+    await sent;
+    expect(settled).toBe(true);
+  });
+
+  it("fails with the stream, never settling as if it had been taken", async () => {
+    const broken = new Writable({ write: (_chunk, _enc, done) => done(new Error("EPIPE")) });
+    broken.on("error", () => undefined);
+    await expect(emit("envelope", broken)).rejects.toThrow("EPIPE");
   });
 });

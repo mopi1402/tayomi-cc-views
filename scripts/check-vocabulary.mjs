@@ -79,6 +79,11 @@ function stripComments(src) {
   return out;
 }
 
+/** An `@` word of ANOTHER language a module writes: exact word, exact file, and its reason. */
+const FOREIGN = {
+  "src/picture/picture.ts": { "@media": "a CSS at-rule written into the image, which no template ever types" },
+};
+
 /** An `@` opening a word, wherever it sits once the comments are gone. */
 const AT_WORD_RE = /@\w[\w-]*(\/)?/g;
 
@@ -90,6 +95,7 @@ const walk = (dir) =>
   });
 
 const failures = [];
+const spent = new Set();
 for (const file of walk(SRC)) {
   if (spelledByHand(file)) continue;
   const code = stripComments(fs.readFileSync(path.join(ROOT, file), "utf8"));
@@ -99,9 +105,20 @@ for (const file of walk(SRC)) {
       // slash is what tells them apart: `@tayomi/utils` is a module specifier, `@each`
       // is a word of the .view language that belongs in src/data/.
       if (m[1] !== undefined) continue;
+      if (FOREIGN[file]?.[m[0]] !== undefined) {
+        spent.add(`${file} ${m[0]}`);
+        continue;
+      }
       failures.push(`${file}:${n + 1}  ${m[0]}   ${line.trim()}`);
     }
   });
+}
+
+// The table bites both ways: an entry nothing spells any more is an excuse waiting for a directive to hide behind.
+for (const [file, words] of Object.entries(FOREIGN)) {
+  for (const word of Object.keys(words)) {
+    if (!spent.has(`${file} ${word}`)) failures.push(`${file}  ${word}   listed as foreign, and spelled there no more`);
+  }
 }
 
 if (failures.length) {

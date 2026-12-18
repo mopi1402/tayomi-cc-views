@@ -5,7 +5,7 @@
 export interface RenderOptions {
   /**
    * Ordered template dirs, first hit wins. The ORDER is the caller's policy: a consumer whose own templates must shadow
-   * the built-ins lists its dir first. Default: defaultViewsPath() of template/load.ts.
+   * the built-ins lists its dir first. Default: the platform's search path, defaultViewsPath() of platform/view-dirs.ts under Node.
    */
   viewsPath?: string[];
   /**
@@ -21,4 +21,21 @@ export interface RenderOptions {
    * Two hosts on one machine that must not share stream state pass two dirs.
    */
   stateDir?: string;
+  /** Draw every view as one markdown image, for a client showing no ANSI; its bands ignore `width`. */
+  picture?: boolean;
+  /**
+   * Lay every zone out with elements of the host's own, as a Claude Code mod does: handed each zone drawn, it returns
+   * what the message carries in the zone's place. With `picture`, each zone is drawn as for one; without, as for a
+   * terminal. `written` is the zone as its author wrote it, where the host's surface draws that itself: a diagram's fence.
+   */
+  lay?: (zone: string, written?: string) => string;
+  /** With `lay`: the host shows a view's image itself, so its cells leave blank and marked, on a terminal too. */
+  images?: boolean;
+}
+
+/** The engine's own draws: a host setting `inPicture` alone would send a picture's marks to a terminal. */
+export interface DrawOptions extends RenderOptions {
+  inPicture?: boolean;
+  /** A view's image is marked over its cells, the art left out: a picture always, a laid zone where its host asks. */
+  withFigures?: boolean;
 }

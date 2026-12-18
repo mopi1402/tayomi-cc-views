@@ -4,16 +4,26 @@
 
 import { describe, it, expect } from "vitest";
 import {
+  COLUMN_MARK,
   CONTROL_MARKS,
+  FIGURE_MARK,
+  FIGURE_RE,
   RESUME_MARK,
   SPAN_MARK,
   WRAP_MARKS,
+  ZONE_MARK,
+  ZONE_SPLIT,
   dropControl,
+  figureAt,
+  figureOf,
   hasControlMark,
+  zoneToken,
 } from "./marks.js";
 import { displayWidth } from "../layout/width.js";
 
 const C0_CEILING = 0x20;
+/** A figure as a template's image would carry it. */
+const FIGURE = { cols: 28, rows: 13, uri: "data:image/png;base64,iVBORw0KGgo=" };
 
 describe("the reserved control marks", () => {
   it("are C0 controls, so no message can type one and none costs a column", () => {
@@ -62,5 +72,48 @@ describe("the reserved control marks", () => {
     expect(dropControl(typed)).toBe("x".repeat(CONTROL_MARKS.length - 1));
     expect(hasControlMark(dropControl(typed))).toBe(false);
     expect(dropControl("plain text")).toBe("plain text");
+  });
+});
+
+describe("a figure", () => {
+  it("is read back whole, wherever on the line it sits", () => {
+    const line = `left ${figureOf(FIGURE)}right`;
+    const found = [...line.matchAll(FIGURE_RE)];
+    expect(found).toHaveLength(1);
+    expect(figureAt(found[0])).toEqual(FIGURE);
+    expect(line.replace(FIGURE_RE, "")).toBe("left right");
+  });
+
+  it("is bracketed by a reserved mark, so no message can type one", () => {
+    expect(CONTROL_MARKS).toContain(FIGURE_MARK);
+    expect([...dropControl(`x${figureOf(FIGURE)}`).matchAll(FIGURE_RE)]).toHaveLength(0);
+  });
+
+  it("survives the wrapper's sweep, being the picture's to read and never the wrapper's", () => {
+    expect(WRAP_MARKS).not.toContain(FIGURE_MARK);
+  });
+});
+
+describe("a column mark", () => {
+  it("is a reserved mark, so no message can part a zone into columns", () => {
+    expect(CONTROL_MARKS).toContain(COLUMN_MARK);
+    expect(dropControl(`left${COLUMN_MARK}right`)).toBe("leftright");
+  });
+});
+
+describe("a zone token", () => {
+  const ZONE = 12;
+
+  it("splits a message into the text around it and the index it stands for", () => {
+    expect(`before${zoneToken(ZONE)}after`.split(ZONE_SPLIT)).toEqual(["before", String(ZONE), "after"]);
+  });
+
+  it("is bracketed by a reserved mark, so no message can type one", () => {
+    expect(CONTROL_MARKS).toContain(ZONE_MARK);
+    expect(dropControl(`x${zoneToken(ZONE)}`).split(ZONE_SPLIT)).toHaveLength(1);
+  });
+
+  it("leaves a near miss as text: an index needs both marks", () => {
+    expect(`${ZONE_MARK}${ZONE} after`.split(ZONE_SPLIT)).toHaveLength(1);
   });
 });
