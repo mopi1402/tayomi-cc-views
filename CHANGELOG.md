@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.1
 
 - `notice` and `middleEllipsis` come from `@tayomi/cc-system-message`, which a hook can install without the engine
 
