@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { nativeViews, MEASURE_MODULE, type Hook, type NativeConfig, type On } from "./hook.js";
+import { nativeViews, MEASURE_MODULE, type Hook, type NativeConfig, type On, type ViewRoots } from "./hook.js";
 import type { DisplayHost } from "../host.js";
 import { install } from "../platform/platform.js";
 import { nodePlatform } from "../platform/node.js";
@@ -302,6 +302,14 @@ describe("the native views hook", () => {
       expect(proseOf(tree.children[2])).toContain(bare.join(NL));
     });
 
+    it("keeps it for the prose holding a view it could not draw, which a mod beneath may hold", async () => {
+      const ELSEWHERE = [decorator("held-by-another-mod"), "| a | b |", "| --- | --- |", "| x | y |"];
+      const reply = ["Before.", "", ...banner, "", ...ELSEWHERE].join(NL);
+      const tree = (await registered(undefined, undefined, WITH_MARKDOWN).render(reply)) as El;
+      expect(kinds(tree)).toEqual([MARKDOWN, BOX, ENGINE]);
+      expect(proseOf(tree.children[2])).toContain(ELSEWHERE.join(NL));
+    });
+
     it("leaves two diagrams no zone parts to the surface together", async () => {
       const reply = [...FIRST, "", "Between.", "", ...SECOND].join(NL);
       const tree = (await registered(undefined, undefined, WITH_MARKDOWN).render(reply)) as El;
@@ -464,6 +472,15 @@ describe("the native views hook", () => {
     const files: ModFs = { ...diskFs, list: (dir) => (listed.push(dir), diskFs.list(dir)) };
     const tree = await registered({}, files).render(REPLY);
     expect(listed).toEqual([path.join(PROJECT, VIEWS_DIR), path.join(PLUGIN, VIEWS_DIR)]);
+    expect(textOf(tree)).toContain(BANNER_TEXT);
+  });
+
+  it("hands a host's search path both roots, for the views it keeps under its plugin", async () => {
+    const listed: string[] = [];
+    const files: ModFs = { ...diskFs, list: (dir) => (listed.push(dir), diskFs.list(dir)) };
+    const underPlugin = ({ plugin }: ViewRoots): string[] => [path.join(plugin, VIEWS_DIR)];
+    const tree = await registered({ views: underPlugin }, files).render(REPLY);
+    expect(listed).toEqual([path.join(PLUGIN, VIEWS_DIR)]);
     expect(textOf(tree)).toContain(BANNER_TEXT);
   });
 

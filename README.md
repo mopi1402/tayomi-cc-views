@@ -236,7 +236,7 @@ import { nativeViews } from "./cc-views.mjs";
 export const register: Register = (on) => nativeViews(on, { views: ["/path/to/my-plugin/views"] });
 ```
 
-Leave `views` out and the mod reads the project's `views/`, then your plugin's. A host with a part in its zones passes it as `host`, the `inject` and `strict` its MessageDisplay hook passes: `nativeViews(on, { views, host: { inject, strict } })`. Both run inside the mod, where no Node module is reachable.
+Leave `views` out and the mod reads the project's `views/`, then your plugin's. A path under your plugin is known only once the mod runs, so `views` is also a function handed both roots: `views: ({ plugin }) => [`${plugin}/views`]`. A host with a part in its zones passes it as `host`, the `inject` and `strict` its MessageDisplay hook passes: `nativeViews(on, { views, host: { inject, strict } })`. Both run inside the mod, where no Node module is reachable: an `inject` reading a list item imports `stringify` from `./cc-views.mjs`, beside `nativeViews`.
 
 Keep the MessageDisplay hook beside it: in the session the mod draws, the hook leaves the reply alone, and a Claude Code without mods keeps drawing through the hook.
 

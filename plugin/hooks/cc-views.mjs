@@ -6693,6 +6693,7 @@ const PROBE_DELAY_MS = 500;
 const DRAWS_ALT = /\balt\b/i;
 /** A split with one capture alternates the message's text and a zone's index. */
 const ALTERNATION = 2;
+const projectThenPlugin = ({ project, plugin }) => [project, plugin].map((root) => join(root, VIEWS_DIR));
 function nativeViews(on, { views, tags, host }) {
 	if (tags !== void 0) extendTags(tags);
 	const part = host && {
@@ -6755,7 +6756,10 @@ function nativeViews(on, { views, tags, host }) {
 				bytes: async (file) => (await $.fs.read(file, { as: BYTES })).base64
 			};
 			ready ??= (async () => {
-				const path = views ?? [await $.session.root(), $.plugin.root].map((root) => join(root, VIEWS_DIR));
+				const path = Array.isArray(views) ? views : (views ?? projectThenPlugin)({
+					project: await $.session.root(),
+					plugin: $.plugin.root
+				});
 				install(await sandboxPlatform(fs, path));
 				return path;
 			})();
@@ -6819,7 +6823,8 @@ function nativeViews(on, { views, tags, host }) {
 			flush();
 			const proses = pieces.filter((piece) => "prose" in piece);
 			const fenced = (piece) => "prose" in piece && piece.prose.includes("```mermaid");
-			const own = proses.find((piece) => piece.native) ?? proses.find(fenced) ?? proses[0];
+			const undrawn = (piece) => "prose" in piece && engaged(piece.prose);
+			const own = proses.find((piece) => piece.native) ?? proses.find(fenced) ?? proses.find(undrawn) ?? proses[0];
 			const parts = await Promise.all(pieces.map((piece) => {
 				if ("zone" in piece) return zoneOf(piece.zone, ui);
 				if (once && piece !== own) return h(elements.Markdown, { text: piece.prose.trim() });
@@ -6872,4 +6877,4 @@ function nativeViews(on, { views, tags, host }) {
 	});
 }
 //#endregion
-export { MEASURE_MODULE, nativeViews };
+export { MEASURE_MODULE, nativeViews, stringify };

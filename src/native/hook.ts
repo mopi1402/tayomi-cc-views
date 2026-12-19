@@ -14,10 +14,19 @@ import { zoneOf, type Ui } from "./zone.js";
 /** A host's part in a zone. No `onRendered`: a surface draws a reply again at will, so "once per message" names nothing. */
 export type NativeHost = Pick<DisplayHost, "inject" | "strict">;
 
+/** Where a search path may start: the session's project, and the plugin the mod ships in. */
+export interface ViewRoots {
+  project: string;
+  plugin: string;
+}
+
 /** What a host passes: its search path, its own views first, the tags its views spend, and its part in a zone. */
 export interface NativeConfig {
-  /** Left out, the project's own views, then the ones the mod's plugin ships. */
-  views?: string[];
+  /**
+   * Left out, the project's own views, then the ones the mod's plugin ships. A function is handed both roots, for a
+   * path under the plugin, which no host knows before its mod runs.
+   */
+  views?: string[] | ((roots: ViewRoots) => string[]);
   tags?: Record<string, string>;
   host?: NativeHost;
 }
@@ -90,6 +99,8 @@ const DRAWS_ALT = /\balt\b/i;
 /** A split with one capture alternates the message's text and a zone's index. */
 const ALTERNATION = 2;
 
+const projectThenPlugin = ({ project, plugin }: ViewRoots): string[] => [project, plugin].map((root) => join(root, VIEWS_DIR));
+
 export function nativeViews(on: On, { views, tags, host }: NativeConfig): void {
   if (tags !== undefined) extendTags(tags);
   // Its two members alone, whatever else the object carries: the pipeline reports to any `onRendered` it is handed.
@@ -158,7 +169,7 @@ export function nativeViews(on: On, { views, tags, host }: NativeConfig): void {
         bytes: async (file) => (await $.fs.read(file, { as: BYTES })).base64,
       };
       ready ??= (async () => {
-        const path = views ?? [await $.session.root(), $.plugin.root].map((root) => join(root, VIEWS_DIR));
+        const path = Array.isArray(views) ? views : (views ?? projectThenPlugin)({ project: await $.session.root(), plugin: $.plugin.root });
         install(await sandboxPlatform(fs, path));
         return path;
       })();
@@ -205,7 +216,9 @@ export function nativeViews(on: On, { views, tags, host }: NativeConfig): void {
       const proses = pieces.filter((piece) => "prose" in piece);
       // A diagram written bare is the surface's to draw as well: no other leaf draws a fence.
       const fenced = (piece: (typeof proses)[number]): boolean => "prose" in piece && piece.prose.includes(FENCE + DIAGRAM_INFO);
-      const own = proses.find((piece) => piece.native) ?? proses.find(fenced) ?? proses[0];
+      // A view left as written is one this mod does not hold: beneath, another mod may.
+      const undrawn = (piece: (typeof proses)[number]): boolean => "prose" in piece && engaged(piece.prose);
+      const own = proses.find((piece) => piece.native) ?? proses.find(fenced) ?? proses.find(undrawn) ?? proses[0];
       const parts = await Promise.all(
         pieces.map((piece) => {
           if ("zone" in piece) return zoneOf(piece.zone, ui);

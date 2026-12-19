@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0
+
+- A host's `inject` reads its zone inside the mod: `stringify` and the `Scope` type come with `nativeViews`, from `@tayomi/cc-views/mod`
+- `nativeViews` takes `views` as a function of the project's root and the plugin's, for a search path under the plugin
+- Under the mod in Claude Desktop, a view the mod does not hold reaches the mod beneath, where it was drawn as its data
+
 ## 3.0.1
 
 - The plugin carries the mod: installed from the marketplace, it draws every view with nothing to wire
