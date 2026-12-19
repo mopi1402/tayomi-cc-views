@@ -1458,7 +1458,7 @@ function wrapLine(line, limit) {
 //#endregion
 //#region src/data/engine.ts
 const ENGINE_NAME = "@tayomi/cc-views";
-const ENGINE_VERSION = "3.1.0";
+const ENGINE_VERSION = "3.1.1";
 /** The one form a version is shown in, so a badge on screen and a `--version` on the command line compare by eye. */
 const engineBadge = () => `${ENGINE_NAME} v${ENGINE_VERSION}`;
 //#endregion
