@@ -1,16 +1,17 @@
 // The furniture glyphs, shared because what draws a frame and what turns it into strokes (picture/) must agree.
 
-/** A frame's side, and the separator a table view draws between its columns. */
-export const FRAME_V = "│";
-/** A frame's top and bottom, and every rule. */
-export const FRAME_H = "─";
-export const FRAME_TL = "╭";
-export const FRAME_TR = "╮";
-export const FRAME_BL = "╰";
-export const FRAME_BR = "╯";
-/** Where an inner rule meets a frame's sides. */
-export const FRAME_TEE_L = "├";
-export const FRAME_TEE_R = "┤";
+// The frame is the notice kit's, so a view's box and a hook's notice close on the same corners. FRAME_V is also the
+// separator a table view draws between its columns.
+export {
+  FRAME_V,
+  FRAME_H,
+  FRAME_TL,
+  FRAME_TR,
+  FRAME_BL,
+  FRAME_BR,
+  FRAME_TEE_L,
+  FRAME_TEE_R,
+} from "@tayomi/cc-system-message";
 
 /** The section bar a template draws down its left margin, and the band of a quote. */
 export const GUTTER_BAR = "▎";

@@ -70,12 +70,12 @@ export {
 } from "./catalogue.js";
 
 // Printed width, for a host that aligns text beside a rendered view.
-export { displayWidth } from "./layout/width.js";
+export { displayWidth } from "@tayomi/utils/terminal";
 
 // A NOTICE a hook says to the operator through the host's `systemMessage`: an accent header over an auto-sized,
 // ANSI-aware box, with middleEllipsis as the shears for a row wider than a terminal. The dress the engine's own
 // mixed-fleet warning wears, exported so a host with something to say at a session edge does not redraw the box.
-export { notice, middleEllipsis } from "./notice.js";
+export { notice, middleEllipsis } from "@tayomi/cc-system-message";
 
 // The MessageDisplay edge itself: the whole stdin-to-stdout dance for a host with behaviour (runMessageDisplayHook),
 // and the process-free storey under it for a host that owns its own edge or a test (handleMessageDisplay).

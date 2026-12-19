@@ -8,12 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@tayomi/cc-system-message':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@tayomi/mermaid2term':
         specifier: ^1.0.1
         version: 1.0.1
       '@tayomi/utils':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       marked:
         specifier: 15.0.12
         version: 15.0.12
@@ -208,13 +211,16 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
+  '@tayomi/cc-system-message@0.1.0':
+    resolution: {integrity: sha512-25HFnrAaXHTQezRknYzGCwxLiWMEimevYHyWV82XzmznpfPFDcZ3ahcrhrQy690X+Dbgtt38kVU/3PAnmuCmwg==}
+
   '@tayomi/mermaid2term@1.0.1':
     resolution: {integrity: sha512-/sKJJOWjD47FRUQj9ef+0WTTWROszQVRW79rsXwkWTgodoFxdyCRZbX3SwbjnCvvWvfvCLexRpyMuubXZ7aCRw==}
     engines: {node: '>=22'}
     hasBin: true
 
-  '@tayomi/utils@0.2.0':
-    resolution: {integrity: sha512-8PsYmw0kJMFJHTBLC8I9hF63OcoJT2/qh9ggCgI9SBNFCX7NSBndC16zUZRhcafO8ykt5/i5iFxbNYyd6KngsQ==}
+  '@tayomi/utils@0.3.0':
+    resolution: {integrity: sha512-DYLrU3SvR8F5SgGkd3ooxS0BZDSJIgbmhLlOXSJxZnrZTr+P6yK9v7kwUzkyUJLwhqjo/XlNaxTUh6DJw/3/nQ==}
 
   '@tybys/wasm-util@0.10.3':
     resolution: {integrity: sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg==}
@@ -975,9 +981,13 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
+  '@tayomi/cc-system-message@0.1.0':
+    dependencies:
+      '@tayomi/utils': 0.3.0
+
   '@tayomi/mermaid2term@1.0.1': {}
 
-  '@tayomi/utils@0.2.0': {}
+  '@tayomi/utils@0.3.0': {}
 
   '@tybys/wasm-util@0.10.3':
     dependencies:

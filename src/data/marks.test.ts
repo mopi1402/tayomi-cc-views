@@ -19,7 +19,7 @@ import {
   hasControlMark,
   zoneToken,
 } from "./marks.js";
-import { displayWidth } from "../layout/width.js";
+import { displayWidth } from "@tayomi/utils/terminal";
 
 const C0_CEILING = 0x20;
 /** A figure as a template's image would carry it. */

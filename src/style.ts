@@ -36,6 +36,7 @@ import {
 } from "./data/sgr.js";
 import { DEFAULT_THEME, counterpart, isLight, slotIsDark, type Theme } from "./data/theme.js";
 import { platform } from "./platform/platform.js";
+import { ANSI_RE } from "@tayomi/utils/ansi";
 
 export { CODE_TICK, RESUME_MARK, SPAN_MARK };
 
@@ -370,8 +371,8 @@ export function dropInert(s: string): string {
 // Sticky, for a caller that walks a line atom by atom. A SEPARATE instance from TAG_RE: sharing one shares lastIndex.
 export const TAG_AT = tagRe("y");
 
-/** An escape sequence already on the line. Zero columns wide, so every measurement strips it. */
-export const ANSI_RE = /\x1b\[[0-9;]*m/g;
+// Owned by @tayomi/utils, beside the sgr that writes what it reads; named here for the engine and its hosts.
+export { ANSI_RE };
 
 /** What makes a run an email to Claude Code's markdown: `name@domain.tld`, and `name@2.8.1` alike. */
 export const AUTOLINK_MARK = "@";

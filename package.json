@@ -99,8 +99,9 @@
     "version": "node scripts/sync-version.mjs && pnpm build && node scripts/assemble-plugin.mjs && git add .claude-plugin src/data/engine.ts plugin"
   },
   "dependencies": {
+    "@tayomi/cc-system-message": "^0.1.0",
     "@tayomi/mermaid2term": "^1.0.1",
-    "@tayomi/utils": "^0.2.0",
+    "@tayomi/utils": "^0.3.0",
     "marked": "15.0.12"
   },
   "devDependencies": {

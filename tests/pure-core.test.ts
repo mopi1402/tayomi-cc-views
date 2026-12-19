@@ -16,8 +16,17 @@ const CORE_ENTRIES = ["mod.ts", "native/measure.ts", "pipeline.ts", "style.ts"];
 /** The globals Node lends a module that the sandbox lacks, reached without an import. */
 const PROCESS = "process";
 const NODE_GLOBALS: ReadonlySet<string> = new Set([PROCESS, "Buffer", "require", "__dirname", "__filename"]);
-/** Packages the sandbox runs as they are: pure ESM, which the host's build bundles into the mod. */
-const PURE_PACKAGES: ReadonlySet<string> = new Set(["marked", "@tayomi/mermaid2term"]);
+/**
+ * Packages the sandbox runs as they are: pure ESM, which the host's build bundles into the mod. Of @tayomi/utils only
+ * the two narrow doors: its root barrel also opens `io` and `process`, which are Node's.
+ */
+const PURE_PACKAGES: ReadonlySet<string> = new Set([
+  "marked",
+  "@tayomi/mermaid2term",
+  "@tayomi/cc-system-message",
+  "@tayomi/utils/ansi",
+  "@tayomi/utils/terminal",
+]);
 const RELATIVE = ".";
 const TS_EXT = ".ts";
 const JS_EXT = /\.js$/;

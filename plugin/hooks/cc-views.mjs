@@ -472,6 +472,20 @@ const DARK_SLOT_GREY = 8;
 */
 const slotIsDark = (slot) => slot <= DARK_SLOT_LAST || slot === DARK_SLOT_GREY;
 //#endregion
+//#region node_modules/.pnpm/@tayomi+utils@0.3.0/node_modules/@tayomi/utils/dist/ansi/sgr.js
+/** ESC, built unambiguously (no literal control byte in source). */
+const E = String.fromCharCode(27);
+/** One SGR sequence: `sgr('1;38;5;208')` is bold orange. Consumers name their own accents with it. */
+const sgr = (code) => `${E}[${code}m`;
+sgr("0");
+sgr("1");
+sgr("2");
+/**
+* An SGR sequence already on a line. Zero columns wide, so every measure strips it first. Global:
+* a caller that walks with exec() owns the lastIndex it leaves behind.
+*/
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+//#endregion
 //#region src/style.ts
 const R = `[0m`;
 const LEADING_BLANK_RE = /^[ \t]/;
@@ -706,8 +720,6 @@ function dropInert(s) {
 	return s.split(INERT_MARK).join("");
 }
 const TAG_AT = tagRe("y");
-/** An escape sequence already on the line. Zero columns wide, so every measurement strips it. */
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
 const LOCAL_PART = "A-Za-z0-9._+\\-";
 const EMAIL = `[${LOCAL_PART}]*@[A-Za-z0-9_\\-]+(?:\\.[A-Za-z0-9_\\-]*[A-Za-z0-9])+(?![\\-_])`;
 const OPEN_AHEAD_RE = new RegExp(`([^${LOCAL_PART}@\\r\\n])((?:${ANSI_RE.source})+)(?=${EMAIL})`, "gu");
@@ -1174,12 +1186,7 @@ function inertForHost(s) {
 	return out;
 }
 //#endregion
-//#region src/layout/marks.ts
-function isRule$1(line) {
-	return line.startsWith(RULE_MARK);
-}
-//#endregion
-//#region src/layout/width.ts
+//#region node_modules/.pnpm/@tayomi+utils@0.3.0/node_modules/@tayomi/utils/dist/terminal/width.js
 const SEGMENTER = new Intl.Segmenter("en", { granularity: "grapheme" });
 const WIDE_RANGES = [
 	[4352, 4447],
@@ -1224,6 +1231,11 @@ function clusterMap(s) {
 	const m = /* @__PURE__ */ new Map();
 	for (const { segment, index } of SEGMENTER.segment(s)) m.set(index, segment);
 	return m;
+}
+//#endregion
+//#region src/layout/marks.ts
+function isRule$1(line) {
+	return line.startsWith(RULE_MARK);
 }
 //#endregion
 //#region src/layout/measure.ts

@@ -1,6 +1,6 @@
 // The control codes the engine reserves, shared because three modules must agree.
 //
-// Every one is a C0 control, which buys both properties at once: width.ts counts a C0 as zero columns, and no message
+// Every one is a C0 control, which buys both properties at once: displayWidth counts a C0 as zero columns, and no message
 // can type one. RULE_MARK was a six-character escape SEQUENCE until 2026-08-01, stripped by printedWidth wherever it
 // appeared, so a value carrying that text measured six columns short and pulled its box open. Hence a code, never a
 // spelling.

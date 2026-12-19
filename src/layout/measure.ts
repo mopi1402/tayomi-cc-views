@@ -1,4 +1,4 @@
-// How wide a line will PRINT: terminal COLUMNS rather than code units (width.ts), over what actually reaches the screen.
+// How wide a line will PRINT: terminal COLUMNS rather than code units (displayWidth), over what actually reaches the screen.
 //
 // ONE measure, for the frame and for a data cell alike. A second one counting a backtick and a {{tag}} as text
 // disagreed with this on any cell holding a code span: the cell was sized on the backticks and the column after it
@@ -7,7 +7,7 @@
 import { ANSI_RE, TAG_RE, isTag, overCode } from "../style.js";
 import { FIGURE_RE } from "../data/marks.js";
 import { HANG_MARK, RULE_MARK } from "./marks.js";
-import { displayWidth } from "./width.js";
+import { displayWidth } from "@tayomi/utils/terminal";
 
 // The control marks are invisible, and the {{tag}} markers and a code span's DELIMITERS are consumed downstream, so
 // none of them costs a column. The backticks a span holds as its text are not delimiters and cost theirs like any other

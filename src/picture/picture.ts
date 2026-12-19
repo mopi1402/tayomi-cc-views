@@ -3,7 +3,7 @@
 import { NL, TABLE_MARK } from "../data/markup.js";
 import { CAP_LEFT, CAP_RIGHT, FRAME_BL, FRAME_BR, FRAME_H, FRAME_TL, FRAME_TR, FRAME_V, GUTTER_BAR } from "../data/glyphs.js";
 import { FIGURE_RE, figureAt, figureOf, type Figure } from "../data/marks.js";
-import { displayWidth } from "../layout/width.js";
+import { displayWidth } from "@tayomi/utils/terminal";
 import { ANSI_RE } from "../style.js";
 import { GROUND, INK, LIGHT_INK, cellsOf, penCss } from "./ink.js";
 import type { DrawOptions, RenderOptions } from "../options.js";

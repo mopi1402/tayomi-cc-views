@@ -17,7 +17,7 @@ import {
   type Peer,
 } from "../platform/peers.js";
 import { declaredViews } from "../template/load.js";
-import { notice } from "../notice.js";
+import { notice } from "@tayomi/cc-system-message";
 import { BOLD, DIM, RESET, parseStdin, readStdin, sgr, stringField } from "@tayomi/utils";
 import type { RenderOptions } from "../options.js";
 import { install } from "../platform/platform.js";

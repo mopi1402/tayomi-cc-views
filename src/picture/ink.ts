@@ -24,7 +24,7 @@ import {
   SGR,
   indexRgb,
 } from "../data/sgr.js";
-import { clusterMap, clusterWidth } from "../layout/width.js";
+import { clusterMap, clusterWidth } from "@tayomi/utils/terminal";
 import { ANSI_RE } from "../style.js";
 
 /** The sixteen theme slots, set for the dark page Desktop shows the image on: an image has no theme to ask. */

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Lexer, type Token } from "marked";
 import { INERT, inertForHost } from "./host-markdown.js";
 import { printedWidth } from "./layout/measure.js";
-import { displayWidth } from "./layout/width.js";
+import { displayWidth } from "@tayomi/utils/terminal";
 import { ANSI_RE } from "./style.js";
 
 const INK = "\x1b[38;2;177;185;249m";

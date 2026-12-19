@@ -23,7 +23,7 @@ import { NL } from "../data/markup.js";
 import { GUTTER_BAR } from "../data/glyphs.js";
 import { CELL_MARK, HANG_MARK, STACK_MARK, TAIL_MARK, VOID_MARK } from "./marks.js";
 import { padCell, printedWidth } from "./measure.js";
-import { clusterMap, displayWidth } from "./width.js";
+import { clusterMap, displayWidth } from "@tayomi/utils/terminal";
 
 
 // The glyphs a template draws FURNITURE with, as whole Unicode blocks rather than a list: a rule must survive the

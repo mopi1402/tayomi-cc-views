@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `notice` and `middleEllipsis` come from `@tayomi/cc-system-message`, which a hook can install without the engine
+
 ## 3.1.0
 
 - A host's `inject` reads its zone inside the mod: `stringify` and the `Scope` type come with `nativeViews`, from `@tayomi/cc-views/mod`
